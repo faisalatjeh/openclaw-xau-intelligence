@@ -166,16 +166,22 @@ def process(plan,bar,spread,cost):
     return reason,(d*(price-plan["fill"])-cost)/plan["risk"]
 
 
-def compare(data,cutoff,cost):
-    history=History(data,cutoff)
+def boundaries(history):
     minutes=history.rows["M1"]
-    modes=(*PROFILES,"adaptive")
-    results={}
     warm_until=max(times[31] for times in history.closes.values())
     begin=bisect_left(history.closes["M1"],warm_until+60)
     split=begin+int(.7*(len(minutes)-begin))
     if len(minutes)-split<100:
         raise ValueError("Need at least 334 M1 bars after the 32-bar warmup on all frames")
+    return begin,split
+
+
+def compare(data,cutoff,cost):
+    history=History(data,cutoff)
+    minutes=history.rows["M1"]
+    modes=(*PROFILES,"adaptive")
+    results={}
+    begin,split=boundaries(history)
     for phase,start,end in (("early",begin,split),("later",split,len(minutes))):
         stats={m:dict(events=Counter(),trades=0,net_r=0.,peak=0.,drawdown_r=0.) for m in modes}
         active={}

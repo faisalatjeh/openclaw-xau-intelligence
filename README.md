@@ -1,6 +1,40 @@
-# OpenClaw XAU Intelligence · 0.3.0
+# OpenClaw XAU Intelligence · 0.4.0
 
 Eksperimen mandiri XAUUSD reguler. Python 3.9+. Analisis sesi memerlukan basis zona waktu IANA. Tidak ada koneksi broker dalam xau.py. Tidak mengirim order. Angka bawaan dipilih untuk eksperimen dan belum dioptimalkan.
+
+## Manajemen posisi v0.4.0
+
+Gunakan sumber enam timeframe seperti pada --compare. Perintah --manage hanya menerima sampel atau arsip historis. Contoh waktu perlu diganti dengan cutoff dari eksportir. Siapkan tzdata seperti di bagian analisis pasar.
+
+```powershell
+python intelligence.py --example --manage
+python intelligence.py --folder "$HOME/xau-review" --asof 1739577600 --manage --cost 0.10
+```
+
+### Perbandingan exit berpasangan
+
+Lihat early.exits_r dan later.exits_r. Satu rencana adaptif dipakai untuk delapan metode. R adalah jarak antara harga isi dan SL awal. Penutupan dihitung setelah biaya. Keputusan memakai data yang sudah tutup dan harga pembukaan berikutnya. Jika harga membuka melewati level proteksi, level lama diproses dahulu.
+
+| Metode | Aturan eksperimen |
+|---|---|
+| fixed | SL dan TP awal serta batas waktu profil |
+| breakeven | Setelah +0,8R, geser SL ke harga isi ditambah penutup biaya sesuai arah |
+| lock | Setelah +1,25R, coba lindungi +0,5R bersih |
+| partial | Setelah +1R, tutup setengah sekali pada pembukaan yang masih untung bersih |
+| structure | Setelah +0,5R, ikuti pivot terkonfirmasi dengan jarak satu spread |
+| target | Setelah +1R dan BOS searah, perpanjang TP satu kali sejauh 0,5R |
+| reversal | Keluar pada pembukaan jika BOS atau CHoCH berlawanan |
+| combined | Kombinasikan aturan dan pertahankan SL paling ketat yang valid |
+
+SL tidak boleh dilonggarkan. Sinyal struktur dinilai pada pemeriksaan lima menit ketika timeframe pemicu baru saja tutup. Pemicu M1 hanya diperiksa pada batas lima menit. partials dan extensions menghitung transaksi dengan perubahan tersebut. closed_dd adalah drawdown dari hasil transaksi yang sudah ditutup penuh.
+
+Sistem menunggu semua varian selesai sebelum mengambil kasus berikutnya. Periksa matched serta excluded. Jeda M1 dan akhir periode dapat mengeluarkan kasus yang belum selesai sehingga hasil dapat bias. HOLD berlaku jika ada kasus terputus, portofolio tidak lengkap atau jumlah pasangan kurang dari 30 pada periode awal maupun 15 pada periode akhir. RESEARCH_ONLY hanya untuk peninjauan. Ambang ini merupakan pilihan eksperimen.
+
+### Simulasi portofolio terpisah
+
+portfolio_usd memakai combined, maksimal tiga slot dan satu rencana per profil. Posisi serta order tertunda dihitung bersama. Tambahan hanya ketika tren M5 mendukung, semua posisi lama sudah terisi, searah, dan masing-masing untung bersih minimal 0,5R pada penutupan sebelumnya. Rencana tambahan ditinjau kembali setiap menit untuk syarat posisi dan setiap lima menit untuk tren. Perubahan intrabar tetap dapat terjadi sebelum pengisian.
+
+Anggaran virtual tetap 25 USD per slot, maksimal 75 USD. Ukuran teoritis dalam ons dihitung dengan cadangan pergeseran entry 20% dari jarak rencana ke SL beserta biaya. Cadangan tidak dilepas saat partial close hingga posisi selesai. Angka ini bukan batas kerugian terjamin. Gap bisa melampaui cadangan. Pembulatan lot, margin, swap, ekuitas mengambang dan eksekusi broker belum dimodelkan. Hasil portofolio tidak sebanding langsung dengan hasil R berpasangan. Simulasi ini terpisah dari alokasi persentase saldo pada xau.py.
 
 ## Mesin keputusan dan perbandingan strategi
 

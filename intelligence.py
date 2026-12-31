@@ -209,13 +209,14 @@ if __name__=="__main__":
     cli.add_argument("--asof",type=int)
     actions=cli.add_mutually_exclusive_group()
     actions.add_argument("--decision",action="store_true")
+    actions.add_argument("--manage",action="store_true",help="Compare matched exits and a separate adaptive book")
     actions.add_argument("--compare",action="store_true")
     cli.add_argument("--cost",type=float,default=.10,help="Round trip USD/oz excluding spread")
     a=cli.parse_args()
     try:
         if not 0<=a.cost<math.inf:
             cli.error("Invalid round-trip cost")
-        if a.compare and a.mt5:
+        if (a.compare or a.manage) and a.mt5:
             cli.error("Use --folder or --example for historical comparison")
         if a.folder:
             if not a.asof or not 0<a.asof<=time.time():
@@ -225,7 +226,7 @@ if __name__=="__main__":
         elif a.asof is not None:
             cli.error("--asof requires --folder")
         elif a.example:
-            data,stamp=example(a.compare)
+            data,stamp=example(a.compare or a.manage)
             source="SYNTHETIC"
         else:
             import MetaTrader5 as api
@@ -236,7 +237,10 @@ if __name__=="__main__":
             finally:
                 api.shutdown()
             source="MT5_"+a.mt5
-        if a.compare:
+        if a.manage:
+            from management import study
+            output=study(data,stamp,a.cost)
+        elif a.compare:
             from decision import compare
             output=compare(data,stamp,a.cost)
         else:
@@ -245,7 +249,7 @@ if __name__=="__main__":
                 from decision import decide
                 latest=closed(data.get("M1",[]),60,stamp)
                 output["decision"]=decide(output,latest[-1] if latest else None,a.cost)
-        if a.decision or a.compare:
+        if a.decision or a.compare or a.manage:
             output["cost_per_oz"]=a.cost
         print(json.dumps(dict(source=source,**output),allow_nan=False,indent=2))
     except ZoneInfoNotFoundError:
