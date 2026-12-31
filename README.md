@@ -1,6 +1,40 @@
-# OpenClaw XAU Intelligence · 0.2.0
+# OpenClaw XAU Intelligence · 0.3.0
 
 Eksperimen mandiri XAUUSD reguler. Python 3.9+. Analisis sesi memerlukan basis zona waktu IANA. Tidak ada koneksi broker dalam xau.py. Tidak mengirim order. Angka bawaan dipilih untuk eksperimen dan belum dioptimalkan.
+
+## Mesin keputusan dan perbandingan strategi
+
+Versi 0.3.0 memakai aturan yang bisa diperiksa. OpenClaw dapat menjelaskan bukti dan kelemahannya. Tidak ada model yang dilatih, penyedia AI yang dipanggil oleh Python atau order yang dikirim. Pastikan basis zona waktu tersedia sesuai bagian berikutnya.
+
+```powershell
+python intelligence.py --example --decision
+python intelligence.py --example --compare
+python intelligence.py --mt5 XAUUSD --decision
+```
+
+Untuk pengujian historis di Windows, ekspor ke direktori baru di luar folder skill. --count di mode bundle menyatakan jumlah bar M1. Timeframe lain menyertakan tambahan riwayat untuk pemanasan. Gunakan waktu --asof yang dicetak eksportir untuk mengganti angka contoh. Jangan mencampur simbol, sumber atau tanggal ekspor. Ulangi pengujian dengan biaya yang sesuai dan skenario lebih mahal.
+
+```powershell
+python export_mt5.py --bundle --symbol XAUUSD --count 30000 --out "$HOME/xau-review"
+python intelligence.py --folder "$HOME/xau-review" --asof 1739577600 --compare --cost 0.10
+```
+
+--cost adalah estimasi total komisi dan slippage pulang pergi dalam USD per ons di luar spread. Default 0,10 hanya contoh. Spread historis didekati dengan spread menit sebelumnya. --compare membutuhkan minimal 32 candle selesai per timeframe dan 334 candle M1 setelah pemanasan. Gunakan data historis atau sampel, karena satu snapshot MT5 tidak cukup panjang.
+
+### Membaca keputusan
+
+- BUY dan SELL dinilai terpisah untuk tiga profil. Pemicu dan konteks scalping memakai M1/M5, intraday M5/H1 dan swing M15/H4. Konteks serta struktur H1, H4, D1 harus searah. Hambatan pasar global selalu mengalahkan skor kandidat.
+- Satu poin per bukti berupa konteks, struktur, momentum, tren, penembusan dan penolakan ekstrem. Minimal tiga poin. Poin dapat berkorelasi dan tidak mengukur peluang menang. Mode adaptif memilih poin terbanyak lalu RR bersih tertinggi. Urutan terakhir jika sama adalah scalp, intraday lalu swing.
+- MARKET mengikuti penembusan atau penolakan. LIMIT menguji titik tengah zona yang masih berada di sisi retracement. STOP menguji kelanjutan di luar rentang. SL melewati pivot atau ekstrem rentang. TP dibatasi oleh dua kali jarak risiko atau penghalang timeframe lebih tinggi yang terdekat. Rasio bersih minimal 1,25 saat perencanaan dan simulasi pengisian. Level teoretis belum disesuaikan ke tick, syarat margin atau jarak minimum broker.
+- Periksa decision.side dan decision.plan. candidates hanya menjelaskan penilaian, termasuk alternatif yang ditolak. Jika data tidak lengkap, daftar bisa kosong. Status RESEARCH_ONLY tidak menjamin adanya kandidat.
+
+### Backtest enam timeframe
+
+Setiap lima menit, evaluasi candle yang telah tutup dan simulasikan mulai pembukaan M1 berikutnya. Satu order atau posisi per mode pembanding. Empat mode memakai data dan biaya yang sama. Pengujian ini terpisah dari simulasi portofolio hingga tiga posisi di xau.py.
+
+Order MARKET hanya berlaku pada menit pertama. LIMIT dan STOP berlaku 5, 30 atau 120 menit menurut profil. Setup diperiksa ulang setiap lima menit. Penolakan harga, spread lebih dari dua kali spread rencana, pelanggaran SL dan sinyal yang tidak lagi lolos dapat membatalkan rencana. Posisi terisi menggunakan SL, TP atau batas waktu 30 menit, 6 jam atau 48 jam. Bila jalur intrabar ambigu, stop diprioritaskan dan target pada candle pemicu intrabar tidak diklaim.
+
+Pembagian kronologis 70/30 setelah pemanasan, tanpa optimasi parameter. Setiap bagian mulai tanpa posisi, indikator boleh memakai candle sebelumnya. net_r mengukur hasil setelah biaya dalam satuan jarak fill ke SL awal. drawdown_r hanya memakai transaksi tertutup. UNRESOLVED_GAP dan UNRESOLVED_END tidak dihitung dalam hasil. Jika incomplete bernilai true, hasil bisa bias. Periksa jumlah transaksi, peristiwa dan alasan WAIT sebelum membandingkan hasil. Nol transaksi tidak berarti impas secara teruji. Tidak ada simulasi swap, margin, antrean order, berita atau kondisi tick sesungguhnya.
 
 ## Analisis pasar enam timeframe
 
@@ -17,7 +51,7 @@ Untuk terminal Windows Exness dengan modul MetaTrader5 dan simbol aktif, sesuaik
 python intelligence.py --mt5 XAUUSD
 ```
 
-Untuk data historis terpisah, gunakan `python intelligence.py --folder data --asof 1739577600`. Ganti angka dengan waktu evaluasi Unix UTC. Gunakan M1.csv, M5.csv, M15.csv, H1.csv, H4.csv dan D1.csv dengan format kolom yang dijelaskan di bawah. Setiap file harus sesuai timeframe aslinya. export_mt5.py hanya menulis M5. Sistem tidak menciptakan data M1 dari M5. Contoh sintetis kontinu dipakai untuk uji fungsi tanpa kalender libur.
+Untuk data historis terpisah, gunakan `python intelligence.py --folder data --asof 1739577600`. Ganti angka dengan waktu evaluasi Unix UTC. Gunakan M1.csv, M5.csv, M15.csv, H1.csv, H4.csv dan D1.csv dengan format kolom yang dijelaskan di bawah. Setiap file harus sesuai timeframe aslinya. Tanpa --bundle, export_mt5.py hanya menulis M5. Sistem tidak menciptakan data M1 dari M5. Contoh sintetis kontinu dipakai untuk uji fungsi tanpa kalender libur.
 
 - Setiap timeframe memakai maksimal 100 candle dengan waktu buka ditambah durasi nominal tidak melebihi waktu evaluasi. Minimal 32 candle. Timestamp D1 dianggap berdurasi 24 jam. Pergantian sesi dan hari pendek dapat membuat laporan tertunda. STALE berarti keterlambatan setidaknya satu periode. Tiga bar terakhir harus berurutan. Banyak jeda memicu CHECK_INTERVAL. Jeda lama ditandai CHECK_GAPS karena dapat berupa penutupan terjadwal atau data hilang. Periksa sebelum interpretasi.
 - Dua puncak dan dua lembah terakhir yang telah dikonfirmasi masing-masing oleh dua candle di kiri dan kanan menentukan arah struktur sebelum candle evaluasi. Penutupan melintasi pivot searah diberi BOS, berlawanan CHOCH dan tanpa arah jelas BREAK. Persilangan berulang dapat muncul. Sweep berarti ekstrem melampaui rentang 20 bar lalu ditutup kembali di dalamnya. Ini perkiraan berdasarkan harga.

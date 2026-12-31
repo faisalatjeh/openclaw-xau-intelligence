@@ -1,6 +1,6 @@
 ---
 name: openclaw-xau-intelligence
-description: Analisis XAUUSD M1 sampai D1, sesi, BOS, CHoCH, sweep dan FVG. Bandingkan simulasi XAUUSD M5 untuk scalping, intraday, swing dan alokasi adaptif pada periode terpisah.
+description: Evaluasi BUY, SELL, WAIT dan simulasi strategi XAUUSD M1 sampai D1, sesi, BOS, CHoCH, sweep dan FVG. Bandingkan simulasi XAUUSD M5 untuk scalping, intraday, swing dan alokasi adaptif pada periode terpisah.
 user-invocable: true
 ---
 
@@ -17,3 +17,9 @@ Untuk tinjauan independen bila diminta dan diizinkan, kirim hanya hasil agregat 
 
 Untuk permintaan analisis pasar gunakan `python "{baseDir}/intelligence.py" --example` pada sampel. Bila pengguna meminta terminal aktif gunakan --mt5 dengan simbol XAUUSD persis. Untuk arsip gunakan --folder dan --asof sesuai README. Jangan mengganti sumber yang gagal dengan sampel. Jika data zona waktu tidak tersedia jelaskan kebutuhan tzdata.
 Laporkan source, asof_utc, sesi aktif dan tabel per timeframe berisi status, bias, event, sweep, regime dan zones. Soroti konflik, flags dan warnings. Bila status WAIT, jelaskan penyebab. Jangan menyimpulkan zona adalah order nyata. Jangan menerjemahkan RESEARCH_ONLY menjadi instruksi transaksi atau menyatakan backtest M5 telah menguji filter ini.
+
+
+## Keputusan dan backtest enam timeframe
+
+Untuk kandidat gunakan intelligence.py dengan --decision dan satu sumber seperti pada analisis di atas. Laporkan sumber, waktu UTC, biaya, status, peringatan, decision.side, alasan serta bukti kedua arah. Jika WAIT jangan menerbitkan salah satu kandidat sebagai entry. Bila tersedia, jelaskan profil, jenis order, level, SL, TP, waktu kedaluwarsa dan rasio bersih sebagai hipotesis simulasi.
+Untuk membandingkan strategi dengan data enam timeframe gunakan --compare dengan --example atau --folder dan --asof. Untuk ekspor atas permintaan pengguna gunakan export_mt5.py --bundle sesuai README. Pakai direktori baru dan cutoff yang dicetak. Jangan mencampur hasil dengan xau.py. Laporkan jumlah transaksi, net_r, drawdown_r, events dan incomplete pada kedua periode. Tandai hasil tidak lengkap dan sampel kecil. Jangan memilih strategi dari sampel sintetis atau mengirim order.

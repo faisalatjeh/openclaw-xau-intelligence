@@ -78,13 +78,14 @@ def structure(rows):
 
 def zones(rows,step):
     found={}
+    floor,ceiling=math.inf,-math.inf
     for i in range(len(rows)-1,11,-1):
         a,b,c=rows[i-2:i+1]
+        if i+1<len(rows):
+            floor=min(floor,rows[i+1].l)
+            ceiling=max(ceiling,rows[i+1].h)
         if c.ts-a.ts!=2*step:
             continue
-        later=rows[i+1:]
-        floor=min((x.l for x in later),default=math.inf)
-        ceiling=max((x.h for x in later),default=-math.inf)
         def add(name,lo,hi):
             if hi>lo and name not in found:
                 found[name]=dict(low=lo,high=hi,confirmed_at=c.ts+step)
@@ -92,6 +93,8 @@ def zones(rows,step):
             add("bull_fvg",a.h,min(c.l,floor))
         if c.h<a.l and ceiling<a.l:
             add("bear_fvg",max(c.h,ceiling),a.l)
+        if c.l<=a.h and c.h>=a.l:
+            continue
         width=mean(x.h-x.l for x in rows[i-11:i-1])
         if abs(b.c-b.o)>1.5*width:
             if a.c<a.o and b.c>a.h and c.l>a.h and floor>a.l:
@@ -136,6 +139,10 @@ def describe(rows,step,cutoff):
 
 def analyze(data,cutoff):
     frames={k:describe(data.get(k,[]),v,cutoff) for k,v in PERIODS.items()}
+    return summarize(frames,cutoff)
+
+
+def summarize(frames,cutoff):
     flags=[]
     warnings=[]
     for name,f in frames.items():
@@ -157,7 +164,7 @@ def analyze(data,cutoff):
                 status="WAIT" if flags else "RESEARCH_ONLY",flags=flags,warnings=warnings)
 
 
-def example():
+def example(history=False):
     rng=random.Random(71)
     start=1736121600
     price=2700
@@ -170,7 +177,8 @@ def example():
     for name,seconds in PERIODS.items():
         n=seconds//60
         result[name]=[]
-        for j in range(max(0,len(minutes)-100*n),len(minutes),n):
+        start_index=0 if history else max(0,len(minutes)-100*n)
+        for j in range(start_index,len(minutes),n):
             bars=minutes[j:j+n]
             result[name].append(Candle(bars[0].ts,bars[0].o,max(b.h for b in bars),
                                        min(b.l for b in bars),bars[-1].c,.06))
@@ -199,8 +207,16 @@ if __name__=="__main__":
     group.add_argument("--folder",type=Path)
     group.add_argument("--mt5")
     cli.add_argument("--asof",type=int)
+    actions=cli.add_mutually_exclusive_group()
+    actions.add_argument("--decision",action="store_true")
+    actions.add_argument("--compare",action="store_true")
+    cli.add_argument("--cost",type=float,default=.10,help="Round trip USD/oz excluding spread")
     a=cli.parse_args()
     try:
+        if not 0<=a.cost<math.inf:
+            cli.error("Invalid round-trip cost")
+        if a.compare and a.mt5:
+            cli.error("Use --folder or --example for historical comparison")
         if a.folder:
             if not a.asof or not 0<a.asof<=time.time():
                 cli.error("--folder requires historical --asof UTC seconds")
@@ -209,7 +225,7 @@ if __name__=="__main__":
         elif a.asof is not None:
             cli.error("--asof requires --folder")
         elif a.example:
-            data,stamp=example()
+            data,stamp=example(a.compare)
             source="SYNTHETIC"
         else:
             import MetaTrader5 as api
@@ -220,7 +236,18 @@ if __name__=="__main__":
             finally:
                 api.shutdown()
             source="MT5_"+a.mt5
-        print(json.dumps(dict(source=source,**analyze(data,stamp)),allow_nan=False,indent=2))
+        if a.compare:
+            from decision import compare
+            output=compare(data,stamp,a.cost)
+        else:
+            output=analyze(data,stamp)
+            if a.decision:
+                from decision import decide
+                latest=closed(data.get("M1",[]),60,stamp)
+                output["decision"]=decide(output,latest[-1] if latest else None,a.cost)
+        if a.decision or a.compare:
+            output["cost_per_oz"]=a.cost
+        print(json.dumps(dict(source=source,**output),allow_nan=False,indent=2))
     except ZoneInfoNotFoundError:
         cli.error("Install timezone data with python -m pip install tzdata")
     except (ValueError,KeyError,TypeError,AttributeError,ImportError,OSError,OverflowError) as err:
