@@ -6,7 +6,7 @@ import time
 from xau import Candle, verify
 
 
-def collect(api,symbol,count):
+def collect(api,symbol,count,frame=None):
     account=api.account_info()
     spec=api.symbol_info(symbol)
     if not account or 'exness' not in account.server.lower():
@@ -15,7 +15,7 @@ def collect(api,symbol,count):
             spec.currency_base!="XAU" or spec.currency_profit!="USD" or
             spec.trade_contract_size!=100 or not 0<spec.point<math.inf):
         raise ValueError("Expected regular XAUUSD with contract size 100")
-    data=api.copy_rates_from_pos(symbol,api.TIMEFRAME_M5,1,count)
+    data=api.copy_rates_from_pos(symbol,getattr(api,"TIMEFRAME_"+(frame or "M5")),1,count)
     end=api.account_info()
     if not end or (end.server,end.login)!=(account.server,account.login):
         raise ValueError("Terminal account changed")
@@ -23,7 +23,8 @@ def collect(api,symbol,count):
         raise ValueError("Incomplete M5 history. Check symbol and available history.")
     rows=[Candle(int(b['time']),float(b['open']),float(b['high']),float(b['low']),
                  float(b['close']),float(b['spread'])*spec.point) for b in data]
-    verify(rows)
+    if frame is None:
+        verify(rows)
     return rows
 
 

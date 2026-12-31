@@ -1,6 +1,29 @@
-# OpenClaw XAU Intelligence · 0.1.0
+# OpenClaw XAU Intelligence · 0.2.0
 
-Eksperimen mandiri XAUUSD reguler. Python 3.9+ dengan pustaka standar. Tidak ada koneksi broker dalam xau.py. Tidak mengirim order. Angka bawaan dipilih untuk eksperimen dan belum dioptimalkan.
+Eksperimen mandiri XAUUSD reguler. Python 3.9+. Analisis sesi memerlukan basis zona waktu IANA. Tidak ada koneksi broker dalam xau.py. Tidak mengirim order. Angka bawaan dipilih untuk eksperimen dan belum dioptimalkan.
+
+## Analisis pasar enam timeframe
+
+Dari folder sumber, pasang tzdata jika komputer belum memiliki data zona waktu IANA. Di Windows jalankan
+
+```powershell
+python -m pip install tzdata
+python intelligence.py --example
+```
+
+Untuk terminal Windows Exness dengan modul MetaTrader5 dan simbol aktif, sesuaikan nama simbol persis. Mode ini membaca 100 candle tertutup per timeframe langsung dari MT5 dan tidak mengirim order.
+
+```powershell
+python intelligence.py --mt5 XAUUSD
+```
+
+Untuk data historis terpisah, gunakan `python intelligence.py --folder data --asof 1739577600`. Ganti angka dengan waktu evaluasi Unix UTC. Gunakan M1.csv, M5.csv, M15.csv, H1.csv, H4.csv dan D1.csv dengan format kolom yang dijelaskan di bawah. Setiap file harus sesuai timeframe aslinya. export_mt5.py hanya menulis M5. Sistem tidak menciptakan data M1 dari M5. Contoh sintetis kontinu dipakai untuk uji fungsi tanpa kalender libur.
+
+- Setiap timeframe memakai maksimal 100 candle dengan waktu buka ditambah durasi nominal tidak melebihi waktu evaluasi. Minimal 32 candle. Timestamp D1 dianggap berdurasi 24 jam. Pergantian sesi dan hari pendek dapat membuat laporan tertunda. STALE berarti keterlambatan setidaknya satu periode. Tiga bar terakhir harus berurutan. Banyak jeda memicu CHECK_INTERVAL. Jeda lama ditandai CHECK_GAPS karena dapat berupa penutupan terjadwal atau data hilang. Periksa sebelum interpretasi.
+- Dua puncak dan dua lembah terakhir yang telah dikonfirmasi masing-masing oleh dua candle di kiri dan kanan menentukan arah struktur sebelum candle evaluasi. Penutupan melintasi pivot searah diberi BOS, berlawanan CHOCH dan tanpa arah jelas BREAK. Persilangan berulang dapat muncul. Sweep berarti ekstrem melampaui rentang 20 bar lalu ditutup kembali di dalamnya. Ini perkiraan berdasarkan harga.
+- Fair value gap (FVG) adalah ruang antara ekstrem candle pertama dan ketiga yang berurutan. Laporan menunjukkan sisa area terbaru tiap jenis setelah memperhitungkan sentuhan berikutnya. Demand atau supply memerlukan candle pertama berlawanan, badan impuls lebih dari 1,5 kali rata-rata rentang sepuluh bar sebelumnya dan FVG. Zona dihapus saat batas luarnya tersentuh.
+- Rezim dihitung dari efisiensi arah 20 interval dan perbandingan rentang. SHOCK memprioritaskan lonjakan rentang. Sesi riset Senin–Jumat berdasarkan jam kota Tokyo 09–18, London dan New York 08–17. Jam memakai waktu lokal termasuk DST. Ini bukan kalender perdagangan broker atau filter berita.
+- WAIT menandai hambatan seperti arah H1/H4/D1 tidak selaras, spread M1/M5 di atas 25% rata-rata rentang atau candle ambigu. RESEARCH_ONLY hanya menyatakan data layak dikaji. Analisis ini berdiri sendiri. Hasil replay xau.py belum menguji filter tersebut.
 
 ## Mulai di Windows
 
