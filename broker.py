@@ -75,7 +75,7 @@ def lot_floor(budget,minimum_loss,spec):
     return float(lots) if lots>=low else 0.
 
 
-def estimate(api,symbol,acct,spec,q,plan,cost,slip,risk):
+def estimate(api,symbol,acct,spec,q,plan,cost,slip,risk,fixed=False):
     if not (0<risk<=.0025 and 0<=cost<math.inf and 0<=slip<math.inf):
         raise ValueError("Invalid cost, slippage or risk fraction")
     if not positive(acct.equity) or not positive(acct.margin_free):
@@ -119,8 +119,11 @@ def estimate(api,symbol,acct,spec,q,plan,cost,slip,risk):
     first=pnl(spec["min_lot"],adverse)
     if first is None or not positive(-first):
         return None,["loss_estimate_failed"]
-    budget=acct.equity*risk
-    volume=lot_floor(budget,-first,spec)
+    budget=acct.equity if fixed else acct.equity*risk
+    volume=.06 if fixed else lot_floor(budget,-first,spec)
+    if fixed and not (spec["min_lot"]<=volume<=spec["max_lot"]
+                      and aligned(volume,spec["lot_step"])):
+        return None,["fixed_lot_unsupported"]
     if not volume:
         return None,["minimum_lot_over_budget"]
     downside=pnl(volume,adverse)
@@ -137,7 +140,7 @@ def estimate(api,symbol,acct,spec,q,plan,cost,slip,risk):
 
 
 def inspect(api,symbol,expected,overlay=None,first=None,second=None,cost=.10,
-            slip=.05,risk=.0025,clock=time.time,context=None,inbox=None):
+            slip=.05,risk=.0025,clock=time.time,context=None,inbox=None,fixed=False):
     initial,acct=identity(api)
     if initial[2]!=expected:
         raise RuntimeError("Active account differs from --expect")
@@ -187,7 +190,7 @@ def inspect(api,symbol,expected,overlay=None,first=None,second=None,cost=.10,
             p=chief["plan"]
             fingerprint=digest([expected,symbol,stamp])
             q=quote(api,symbol,clock())
-            estimate_data,reasons=estimate(api,symbol,acct,spec,q,p,cost,slip,risk)
+            estimate_data,reasons=estimate(api,symbol,acct,spec,q,p,cost,slip,risk,fixed)
             flags.extend(reasons)
     last=quote(api,symbol,clock())
     after=inventory(api)
@@ -203,14 +206,14 @@ def inspect(api,symbol,expected,overlay=None,first=None,second=None,cost=.10,
     if council and not stamp<=clock()<stamp+60:
         flags.append("expired_snapshot")
     if estimate_data and (not positive(current.equity) or not positive(current.margin_free)
-            or estimate_data["estimated_loss"]>current.equity*risk
+            or estimate_data["estimated_loss"]>current.equity*(1 if fixed else risk)
             or estimate_data["estimated_margin"]>.2*current.margin_free):
         flags.append("budget_changed")
     return dict(status="HOLD" if flags else "PAPER_CHECK_ONLY",execution=False,
                 account_type=expected,currency=initial[3],symbol=symbol,contract=spec,
                 gold_positions=len(after[0]),gold_pending=len(after[1]),tick_utc=last.time,
                 spread=last.ask-last.bid,cost_per_oz=cost,extra_slip_per_fill=slip,
-                risk_fraction=risk,flags=list(dict.fromkeys(flags)),council=council,
+                risk_fraction=None if fixed else risk,flags=list(dict.fromkeys(flags)),council=council,
                 case_id=fingerprint,estimate=None if flags else estimate_data)
 
 

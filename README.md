@@ -1,10 +1,52 @@
-# OpenClaw XAU Intelligence · 1.1.0
+# OpenClaw XAU Intelligence · 1.2.0
 
-Eksperimen mandiri XAUUSD reguler. Python 3.9+. Analisis sesi memerlukan basis zona waktu IANA. Tidak ada koneksi broker dalam xau.py. Tidak mengirim order. Angka bawaan dipilih untuk eksperimen dan belum dioptimalkan.
+Eksperimen mandiri XAUUSD reguler. Python 3.9+. Analisis sesi memerlukan basis zona waktu IANA. Tidak ada koneksi broker dalam xau.py. Angka bawaan dipilih untuk eksperimen dan belum dioptimalkan.
+
+## v1.2.0 · Eksekusi MT5 demo atau real dengan lot tetap 0,06
+
+**Perintah --on real dapat mengirim order uang sungguhan berulang kali.** Pemasangan saja tidak memulai eksekusi. Hanya execute_mt5.py yang mengirim order. Pengawas orchestrator.py, dashboard dan forward.py tetap khusus simulasi. Tampilan Eksekusi OFF pada dashboard simulasi tidak menunjukkan status proses execute_mt5.py.
+
+1. Pasang versi ini mengikuti bagian Windows di bawah. Siapkan kalender MT5, feed.py dengan kedua simbol yang terverifikasi dan Ollama lokal. Periksa waktu, akun Exness aktif, nama simbol dan izin transaksi otomatis untuk Python di MT5. Gunakan satu terminal yang dituju. Program tidak login ulang atau mengubah izin.
+2. Tunggu hingga data makro satu jam tersedia. Jalankan dari PowerShell pada profil Windows terminal tersebut. Ganti NAMA_MODEL_LOKAL dengan model terpasang dan XAUUSD dengan nama persis di Market Watch. Uji demo terlebih dahulu. Versi ini baru diuji dengan broker tiruan.
+3. Pilih **satu** perintah --on sesuai akun yang sudah login. Selama berjalan di depan, proses memeriksa ulang kondisi kira-kira setiap 10 detik. Tidak ada layanan otomatis setelah restart.
+
+```powershell
+$py = "$HOME\.openclaw-xau-intelligence\venv\Scripts\python.exe"
+Set-Location "$HOME\.openclaw\skills\openclaw-xau-intelligence"
+& $py .\execute_mt5.py --on demo --symbol XAUUSD --local-model "NAMA_MODEL_LOKAL"
+```
+
+Untuk akun real saja, setelah menyiapkan variabel dan folder yang sama pada terminal yang dituju, gunakan perintah berikut sebagai pengganti baris demo.
+
+```powershell
+& $py .\execute_mt5.py --on real --symbol XAUUSD --local-model "NAMA_MODEL_LOKAL"
+```
+
+### Berhenti dan pemeriksaan order
+
+Dari PowerShell kedua jalankan perintah berikut. Tunggu proses lama keluar. Stop tidak membatalkan permintaan yang sudah terkirim atau menutup posisi. Periksa tab Trade dan History MT5 langsung. Jangan memakai --stop milik orchestrator.py untuk menghentikan transaksi.
+
+```powershell
+$py = "$HOME\.openclaw-xau-intelligence\venv\Scripts\python.exe"
+Set-Location "$HOME\.openclaw\skills\openclaw-xau-intelligence"
+& $py .\execute_mt5.py --stop
+& $py .\execute_mt5.py --history
+```
+
+Jika terdapat UNRESOLVED, segera cocokkan posisi, deal, volume, SL dan TP di MT5. Periksa juga jika koneksi gagal atau proses berhenti saat pengiriman. Jika perlu, kelola posisi langsung di terminal. Setelah verifikasi manual dan proses berhenti dengan --stop, gunakan `& $py .\execute_mt5.py --acknowledge ID_PERCOBAAN` dengan ID dari --history. Perintah ini hanya menandai catatan sebagai diperiksa. Gunakan `& $py .\execute_mt5.py --resume` untuk melepas penghentian, lalu jalankan kembali perintah --on yang sesuai. Jangan menghapus execution.sqlite3. Untuk berganti akun, hentikan kolektor, arsipkan mt5-macro.json dan bangun kembali data akun baru.
+
+### Batas dan risiko
+
+- Hanya sinyal MARKET dengan dua putaran lengkap dari model lokal, tanpa posisi atau pending XAUUSD yang terdeteksi. Satu kesempatan tiap lima menit. Tidak mengubah LIMIT atau STOP menjadi MARKET. Berkas persetujuan manual tidak digunakan.
+- Hanya FOK (seluruh 0,06 lot atau batal). Jika broker tidak mendukungnya, proses menahan order. Tidak menaikkan atau menurunkan lot. Anggaran 0,25% simulasi tidak berlaku. Tidak ada batas rugi harian. Estimasi kerugian yang melebihi ekuitas atau kebutuhan margin di atas 20% margin bebas memblokir order. Risiko aktual dapat lebih besar akibat gap, spread dan slippage.
+- SL dan TP disertakan pada permintaan. Program memeriksa respons dan posisi sesudah pengiriman. Jika tidak dapat diverifikasi, proses berhenti tanpa mengirim ulang. Tidak ada trailing, penutupan otomatis karena waktu, partial close atau pengelolaan lanjutan oleh skrip ini. Periksa langsung di MT5.
+- Jangan mengganti akun, membuka order paralel atau menjalankan salinan lain selama proses aktif. Pemeriksaan sebelum kirim dan eksekusi server bukan satu transaksi atomik. Batas waktu model dan syarat kuotasi dapat membuat peluang terlewat.
+
+Referensi [pemeriksaan permintaan MT5](https://www.mql5.com/en/docs/python_metatrader5/mt5ordercheck_py) dan [pengiriman order](https://www.mql5.com/en/docs/python_metatrader5/mt5ordersend_py).
 
 ## v1.1.0 · Data MT5 dan model lokal
 
-Tidak perlu kunci API atau langganan tambahan. Gunakan terminal Exness yang sudah login. Python dapat dijalankan langsung tanpa model OpenClaw berbayar. Biaya VPS dan koneksi yang sudah ada tetap berlaku. Semua hasil hanya simulasi.
+Tidak perlu kunci API atau langganan tambahan. Gunakan terminal Exness yang sudah login. Python dapat dijalankan langsung tanpa model OpenClaw berbayar. Biaya VPS dan koneksi yang sudah ada tetap berlaku. Bagian v1.1.0 ini membahas simulasi.
 
 ### Instalasi Windows
 
