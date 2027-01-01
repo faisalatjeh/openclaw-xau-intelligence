@@ -1,6 +1,31 @@
-# OpenClaw XAU Intelligence · 0.8.0
+# OpenClaw XAU Intelligence · 0.9.0
 
 Eksperimen mandiri XAUUSD reguler. Python 3.9+. Analisis sesi memerlukan basis zona waktu IANA. Tidak ada koneksi broker dalam xau.py. Tidak mengirim order. Angka bawaan dipilih untuk eksperimen dan belum dioptimalkan.
+
+## Simulasi otomatis v0.9.0
+
+Dari direktori proyek di PowerShell, jalankan `python orchestrator.py --example` untuk sampel terpisah di `$HOME\.openclaw-xau-intelligence\example`. Sampel selalu HOLD. Untuk terminal aktif, siapkan dependensi di bawah dan berkas makro sesuai format proyek. Contoh berikut membaca akun demo.
+
+```powershell
+python orchestrator.py --mt5 XAUUSD --expect demo --macro .\macro.json --watch
+```
+
+Ganti demo dengan real hanya untuk membaca akun real yang sedang login. Sesuaikan simbol persis dengan Market Watch. Tanpa --watch hanya satu siklus. Proses berjalan di depan, memeriksa ulang tiap 10 detik setelah siklus selesai. Tidak ada layanan startup. Buka PowerShell kedua di direktori yang sama.
+
+```powershell
+Start-Process "$HOME\.openclaw-xau-intelligence\dashboard.html"
+python orchestrator.py --status
+python orchestrator.py --stop
+python orchestrator.py --resume
+```
+
+Dashboard lokal memuat ulang setiap 10 detik. Cek updated_utc karena layar tetap menampilkan snapshot terakhir setelah proses keluar. Status menyatakan pemeriksaan kandidat terbaru. position menyatakan posisi simulasi terpisah. HOLD dapat muncul selama posisi masih dipantau. --stop menetapkan penghentian persisten, membatalkan rencana tertunda dan membekukan posisi simulasi yang sudah terisi. Tunggu proses keluar sebelum --resume, lalu ulangi perintah --watch. Ctrl+C hanya mengakhiri proses. Tidak ada perintah yang menutup posisi broker.
+
+Setiap siklus menilai candle tertutup M1, M5, M15, H1, H4 dan D1. Pemilihan adaptif membandingkan scalp, intraday dan swing menurut aturan decision.py. Hanya pada menit kelipatan lima UTC tersedia kesempatan membuka satu rencana simulasi. Ada delapan penilai eksternal dan empat fungsi berbasis aturan untuk data pasar, keputusan dewan, pemeriksaan broker dan pengelolaan posisi. OpenClaw perlu menjalankan penilai secara terpisah sesuai SKILL.md. Tidak ada pemanggilan model otomatis dari Python. Dua putaran harus selesai pada menit yang sama. Jika terlalu lambat, hasil tetap HOLD.
+
+Rencana baru mulai berlaku pada pembukaan menit berikutnya dengan durasi awal dipertahankan. Harga isi dihitung setelah candle itu tutup. Rencana diperiksa ulang sebelum pengisian. Pengelolaan combined memakai biaya 0,10 per ons dan melaporkan hasil dalam R. Estimasi lot broker mengikuti perhitungan risiko v0.8, terpisah dari hasil simulasi. Tidak ada klaim profitabilitas.
+
+Jurnal SQLite menyimpan perubahan dan satu posisi untuk seluruh pengawas di profil Windows tersebut. Setelah restart hanya posisi lama yang diproses ulang dari M1 berurutan yang tersedia. Tidak ada pembukaan retrospektif. Jika riwayat kurang, ada celah termasuk jeda pasar, akun berganti saat ada posisi, atau koneksi gagal, proses keluar dengan HOLD. Periksa penyebab dan pulihkan data sebelum menjalankan ulang. Celah di luar jendela 100 bar memerlukan rekonsiliasi manual. Simpan berkas makro historis yang mencakup periode pemulihan. Hindari dua pengawas bersamaan meski pembaruan posisi dilindungi transaksi SQLite.
 
 ## Pemeriksaan broker di VPS Windows
 

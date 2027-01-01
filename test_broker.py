@@ -39,14 +39,14 @@ class BrokerTests(unittest.TestCase):
     def basic(self,mode="demo"):
         return inspect(self.api,"XAUUSD",mode,clock=lambda:600)
 
-    def full(self,mode="demo",side="BUY",ready=True):
+    def full(self,mode="demo",side="BUY",ready=True,**options):
         r=packet(side)
         a,b=rounds(r,"MT5_XAUUSD") if ready else (None,None)
         data={"M1":[Candle(540,99,101,98,99.9,.1)]}
         overlay=Mock()
         overlay.apply.return_value={k:v for k,v in r.items() if k!="decision"}
         with patch("broker.terminal",return_value=(data,600)),patch("broker.analyze"):
-            return inspect(self.api,"XAUUSD",mode,overlay,a,b,clock=lambda:600)
+            return inspect(self.api,"XAUUSD",mode,overlay,a,b,clock=lambda:600,**options)
 
     def calc(self,**params):
         p=dict(packet()["decision"]["plan"],**params)
@@ -68,6 +68,23 @@ class BrokerTests(unittest.TestCase):
                 self.assertFalse(r["execution"])
                 self.assertLessEqual(r["estimate"]["estimated_loss"],25)
                 self.assertGreaterEqual(r["estimate"]["stress_rr"],1.25)
+
+    def test_file_rounds(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            ctx={}
+            def poll():
+                return self.full(ready=False,context=ctx,inbox=root)
+            key=poll()["council"]["snapshot"]
+            self.assertEqual(ctx["stamp"],600)
+            a,b=rounds(packet(),"MT5_XAUUSD")
+            first=root/(key+".first.json")
+            first.write_text("!")
+            self.assertIn("invalid_review_file",poll()["flags"])
+            first.write_text(json.dumps(a))
+            self.assertEqual(poll()["status"],"HOLD")
+            (root/(key+".second.json")).write_text(json.dumps(b))
+            self.assertEqual(poll()["status"],"PAPER_CHECK_ONLY")
 
     def test_wrong_account(self):
         with self.assertRaises(RuntimeError):

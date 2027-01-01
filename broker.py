@@ -137,7 +137,7 @@ def estimate(api,symbol,acct,spec,q,plan,cost,slip,risk):
 
 
 def inspect(api,symbol,expected,overlay=None,first=None,second=None,cost=.10,
-            slip=.05,risk=.0025,clock=time.time):
+            slip=.05,risk=.0025,clock=time.time,context=None,inbox=None):
     initial,acct=identity(api)
     if initial[2]!=expected:
         raise RuntimeError("Active account differs from --expect")
@@ -168,6 +168,17 @@ def inspect(api,symbol,expected,overlay=None,first=None,second=None,cost=.10,
         analysis["decision"]=decide(analysis,latest[-1] if latest else None,cost)
         analysis.update(cost_per_oz=cost,macro_source="USER_FILE")
         council=review(analysis,"MT5_"+symbol,first,second,now=clock())
+        if context is not None:
+            context.update(data=data,stamp=stamp,stream=digest([initial,symbol]))
+        if inbox is not None:
+            key=council["snapshot"]
+            a,b=[inbox/(key+"."+stage+".json") for stage in ("first","second")]
+            if a.is_file():
+                try:
+                    council=review(analysis,"MT5_"+symbol,read_rows(a),
+                                   read_rows(b) if b.is_file() else None,now=clock())
+                except (OSError,ValueError,TypeError,KeyError):
+                    flags.append("invalid_review_file")
         chief=council["chief"]
         flags.extend(chief["blockers"])
         if not flags:
