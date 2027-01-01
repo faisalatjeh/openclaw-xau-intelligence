@@ -1,4 +1,58 @@
-# XAU News · 0.4.0
+# XAU News · 0.5.0
+
+## FOMC, dot plot dan konferensi pers
+
+Pengawas kalender mengenali fed-interest-rate-decision, fomc-statement, fomc-economic-projections dan fomc-press-conference. Tidak ada akses order, model cloud, kunci API atau unduhan otomatis. Gunakan profil OpenClaw dengan model lokal. Untuk memperbarui, hentikan pengawas, pindahkan folder skill lama ke luar direktori skills, jalankan `python install_news.py` dari paket baru dan mulai sesi OpenClaw baru. Pengguna v0.4 dapat memakai eksportir MT5 yang sama.
+
+### Uji lokal tanpa MT5
+
+```powershell
+Set-Location "$HOME\.openclaw\skills\xau-news"
+python fed.py --dots 20241218
+python fed.py --file december2024.example --asof 1734548399
+python fed.py --file december2024.example --asof 1734548400
+python fed.py --file december2024.example --asof 1734562800
+```
+
+Contoh 18 Desember 2024 menggunakan cuplikan pendek dari pernyataan November dan Desember serta transkrip resmi Powell. known untuk pembukaan dan tanya jawab sengaja disimulasikan pada 22.00 dan 23.00 UTC untuk menguji visibilitas bertahap. Itu bukan waktu ucapan atau unggahan transkrip. Contoh tidak memuat perkiraan pasar. Perubahan batas atas sebesar −25 bp tidak menyatakan kejutan terhadap konsensus. Median proyeksi akhir 2025 berpindah dari 3,375% pada September ke 3,875% pada Desember. Dua fakta ini dapat terjadi bersamaan.
+
+dots.tsv memuat distribusi tahun kalender dari Figure 2 pada 12 publikasi [Federal Reserve](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) sepanjang 2024–2026. Format tautan sumber adalah https://www.federalreserve.gov/monetarypolicy/fomcprojtablYYYYMMDD.htm dengan tanggal meeting pada tiap baris. Contoh [September 2024](https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20240918.htm) dan [Desember 2024](https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20241218.htm). Program menghitung median berdasarkan jumlah peserta di setiap titik, bukan rata-rata level yang unik. Hanya tahun yang ada pada kedua publikasi dibandingkan. Kolom jangka panjang tidak dimasukkan. Perubahan jumlah peserta dapat memengaruhi median. Proyeksi peserta bukan keputusan yang mengikat atau peluang pasar.
+
+### Menyiapkan rapat lain
+
+Gunakan berita MT5 untuk waktu dan angka kalender. Siapkan berkas JSON tambahan untuk analisis teks dan proyeksi. Perintah berikut hanya membaca berkas lokal.
+
+```powershell
+python news.py --file "C:\Data\XauNews.txt" --fed-context "C:\Data\rapat.json" --watch
+python fed.py --file "C:\Data\rapat.json"
+python fed.py --file "C:\Data\rapat.json" --ticks "C:\Data\ticks.csv" --symbol XAUUSD
+```
+
+Contoh format saja, dengan tanggal, angka, titik dan teks rekaan. Hapus komponen yang belum tersedia. Jangan menggunakan contoh ini sebagai bukti pasar.
+
+```json
+{
+  "release_utc": 1800000000,
+  "press_utc": 1800001800,
+  "expectation": {"known": 1799999700, "upper": 4.5},
+  "decision": {"known": 1800000002, "upper": 4.5, "previous_upper": 4.75},
+  "statement": {"known": 1800000005, "previous": "Prior text", "current": "Inflation remains elevated."},
+  "dots": {
+    "known": 1800000015,
+    "previous": {"2028": [3.125, 3.375, 3.625]},
+    "current": {"2028": [3.375, 3.625, 3.875]}
+  },
+  "opening": {"known": 1800001920, "chair_text": "We see a slower pace of cuts."},
+  "qa": {"known": 1800002700, "chair_text": "Downside risks to employment have increased."}
+}
+```
+
+- Waktu memakai detik Unix UTC. Isi known dengan waktu informasi benar-benar tersedia. Program mempercayai catatan waktu yang diberikan dan tidak dapat memverifikasi kapan Anda memperoleh teks. Untuk pemutaran ulang, --asof membatasi informasi yang boleh digunakan. Tanpa --asof, program memakai waktu komputer. Pengawas hanya memasangkan konteks bila waktu rilis atau konferensi cocok persis. Berkas historical_demo diabaikan oleh pengawas.
+- Gunakan batas atas target dalam persen untuk previous_upper, upper dan perkiraan sebelum rilis. Jangan mencampur batas atas, midpoint dan suku bunga efektif. Satu poin persentase sama dengan 100 bp. Nilai MT5 dibandingkan terpisah. Jika angka aktual yang dikirim berbeda, periksa RATE_MISMATCH.
+- Masukkan teks bahasa Inggris asli, pisahkan pertanyaan wartawan dari jawaban ketua, dan berikan pernyataan sebelumnya dari rapat terdekat. Penanda frasa hanya membantu tinjauan. Pencocokan sederhana dapat melewatkan parafrasa, negasi dan konteks. Model OpenClaw lokal menafsirkan dokumen saat diminta. Modul tidak mengunduh transkrip, mengenali suara atau menganggap semua pembicara sebagai Powell.
+- Pada rapat dengan SEP, masukkan satu angka per peserta untuk tahun kalender yang sama atau gunakan "archive": true di dalam dots untuk tanggal arsip yang tersedia. Hanya perubahan median tahun setelah tahun rapat yang dihitung untuk ringkasan. Rapat tanpa proyeksi tidak mewarisi proyeksi rapat sebelumnya.
+- Sumber arah adalah kejutan keputusan terhadap ekspektasi, penanda baru pada pernyataan, perubahan median dot plot dan komentar ketua. Pembukaan dan tanya jawab digabung menjadi satu sumber. Perbedaan arah menghasilkan CAMPURAN. Minimal dua sumber searah tanpa konflik menghasilkan hipotesis tekanan turun emas bila hawkish, atau tekanan naik bila dovish. Satu petunjuk saja menghasilkan TUNGGU. Ini aturan riset, bukan probabilitas yang terkalibrasi. Tidak ada pengujian profit.
+- Pengukuran harga memakai format tick CSV v0.3. Masing-masing sesi memakai harga dasar sendiri. Pada menit 1, 5, dan 15, arah relatif terhadap harga sebelum sesi dapat searah, mereda ke netral, berbalik melewati harga dasar, atau berbalik lalu kembali. Hasil tidak mengukur ekstrem intramenit. Sampel yang hilang tidak diisi. --ticks tidak menghubungi broker.
 
 ## CPI AS dan hipotesis reaksi XAUUSD
 

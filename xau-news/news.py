@@ -1,6 +1,7 @@
 """Standalone XAU news observer. No broker API, network or trade commands."""
 import argparse
 import labor
+import fed as fomc
 import inflation
 import json
 import math
@@ -126,7 +127,7 @@ def distribution(db,symbol,pattern,at):
     return out
 
 
-def scan(db,text,now,extra=None):
+def scan(db,text,now,extra=None,fed_context=None):
     stamp,symbol,tick,price,groups,context=parse(text,now)
     db.executescript("""
     CREATE TABLE IF NOT EXISTS events(symbol TEXT,at INTEGER,state TEXT,PRIMARY KEY(symbol,at));
@@ -205,7 +206,8 @@ def scan(db,text,now,extra=None):
             if moves and bias in ("NAIK","TURUN"):
                 latest=moves[max(moves,key=int)]["direction"]
                 alignment="SEARAH" if latest==bias else "DATAR" if latest=="NETRAL" else "BERLAWANAN"
-            reports.append(dict(cpi=cpi,nfp=nfp,alignment=alignment,utc=datetime.fromtimestamp(at,timezone.utc).isoformat(),seconds_to_release=at-stamp,
+            policy=fomc.observe(set(batch),at,stamp,state,moves,fed_context)
+            reports.append(dict(fed=policy,cpi=cpi,nfp=nfp,alignment=alignment,utc=datetime.fromtimestamp(at,timezone.utc).isoformat(),seconds_to_release=at-stamp,
                 bias=bias,items=items,forecast_locked_at=state.get("known"),base_valid=bool(valid),
                 reaction_seconds=state["moves"],history=history))
     return dict(symbol=symbol,asof=stamp,execution=False,fresh_tick=bool(price),events=reports)
@@ -216,6 +218,7 @@ def main():
     mode=parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--file",type=Path)
     mode.add_argument("--cpi-audit",action="store_true")
+    parser.add_argument("--fed-context",type=Path)
     parser.add_argument("--inflation-context",type=Path)
     mode.add_argument("--nfp-audit",action="store_true")
     mode.add_argument("--latest",action="store_true")
@@ -243,7 +246,8 @@ def main():
             try:
                 raw=args.file.read_text(encoding="utf-8-sig")
                 extra=json.loads(args.inflation_context.read_text(encoding="utf-8-sig")) if args.inflation_context else None
-                report=scan(db,raw,int(time.time()),extra)
+                context=json.loads(args.fed_context.read_text(encoding="utf-8-sig")) if args.fed_context else None
+                report=scan(db,raw,int(time.time()),extra,context)
             except (ValueError,OSError,OverflowError,KeyError,TypeError,AttributeError) as exc:
                 report=dict(execution=False,status="TIDAK_TERSEDIA",reason=str(exc))
             output=json.dumps(report,ensure_ascii=True,indent=2)

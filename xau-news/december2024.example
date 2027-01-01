@@ -1,0 +1,21 @@
+{
+  "historical_demo": true,
+  "release_utc": 1734548400,
+  "press_utc": 1734550200,
+  "decision": {"known": 1734548400, "upper": 4.5, "previous_upper": 4.75},
+  "statement": {
+    "known": 1734548400,
+    "previous": "In considering additional adjustments",
+    "current": "In considering the extent and timing of additional adjustments"
+  },
+  "dots": {"known": 1734548400, "archive": true},
+  "opening": {"known": 1734559200, "chair_text": "more cautious as we consider further adjustments"},
+  "qa": {"known": 1734562800, "chair_text": "slow the pace of further adjustments"},
+  "sources": [
+    "https://www.federalreserve.gov/newsevents/pressreleases/monetary20241107a.htm",
+    "https://www.federalreserve.gov/newsevents/pressreleases/monetary20241218a.htm",
+    "https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20240918.htm",
+    "https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20241218.htm",
+    "https://www.federalreserve.gov/mediacenter/files/FOMCpresconf20241218.pdf"
+  ]
+}
