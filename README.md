@@ -1,3 +1,11 @@
+# Intelligence Core · Paket Windows 1.0
+
+**[Unduh ZIP lengkap](https://github.com/faisalatjeh/openclaw-xau-intelligence/archive/refs/heads/main.zip)** · **[Panduan instalasi](suite/README.md)**
+
+Ekstrak seluruh ZIP, jalankan **Install.cmd** untuk memasang dashboard lokal, BTCUSD, XAUUSD dan XAU News. Kalender membutuhkan pemasangan NewsWire.mq5 di MT5. Paket ini hanya memulai pemantauan. Panduan di bawah untuk modul XAU terpisah.
+
+---
+
 # OpenClaw XAU Intelligence · 1.2.0
 
 Eksperimen mandiri XAUUSD reguler. Python 3.9+. Analisis sesi memerlukan basis zona waktu IANA. Tidak ada koneksi broker dalam xau.py. Angka bawaan dipilih untuk eksperimen dan belum dioptimalkan.

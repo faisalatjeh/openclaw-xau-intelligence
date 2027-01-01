@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenClaw · Intelligence Core</title>
+<style>
+*{box-sizing:border-box}body{--bg:#040b12;--card:#091621;--line:#203843;--mint:#54efd2;--gold:#ffbf63;--red:#ff809a;--mut:#a1b6c5;background:radial-gradient(ellipse at 46% 34%,#102b37,transparent 60%),var(--bg);color:#eff7fd;margin:auto;max-width:1850px;padding:0 2% 25px;font:14px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,nav,.row,h3{display:flex;align-items:center;justify-content:space-between;gap:9px}header{padding:17px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}strong{font-size:21px}em,.up{color:var(--mint);font-style:normal}.down{color:var(--red)}small,.mut{color:var(--mut);font-size:12px}.gold{color:var(--gold)}button{font:inherit;font-weight:600;color:var(--mut);background:transparent;border:1px solid transparent;padding:8px 11px;border-radius:5px;cursor:pointer}button:hover,button.on{color:var(--mint);border-color:#25504e;background:#12342f}
+#stats{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;padding:20px 0}#stats b{display:block;font-size:clamp(16px,1.6vw,26px)}
+main{display:grid;grid-template-columns:minmax(260px,1fr) minmax(420px,2fr) minmax(305px,1.15fr);gap:14px}aside{display:grid;gap:14px;grid-auto-rows:1fr;min-width:0}section{background:var(--card);border:1px solid var(--line);border-radius:9px;min-width:0;overflow:hidden}
+h3{font-size:13px;font-weight:650;letter-spacing:1px;padding:12px 14px;border-bottom:1px solid var(--line);margin:0;text-transform:uppercase}h3 span{font-size:11px;color:var(--mint)}
+.pad{padding:14px}.row{padding:7px 0;flex-wrap:wrap}.badge{padding:7px 11px;background:#102b38;font-size:12px;border-radius:4px;margin-bottom:14px}
+#center{display:flex;flex-direction:column}.stage{flex:1;min-height:416px;position:relative;background:radial-gradient(ellipse,#0c302e 0,#07131c 64%)}
+canvas{position:absolute;width:100%;height:100%;top:0;left:0}#caption{text-align:center;background:#0b1f2a;color:var(--mut);padding:11px;min-height:44px}
+#events{max-height:480px;overflow:auto}article{border-bottom:1px solid var(--line);padding:14px 1px}article:first-child{padding-top:0}article>b{font-size:16px}.tape{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}.tape span{background:#112632;flex:1;text-align:center;border-radius:5px;padding:5px;font-size:12px}.tape small{display:block}svg{width:100%;height:88px;display:block}.price{font-size:24px;font-weight:650}.bottom{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:14px;margin:14px 0}.bottom .pad{max-height:280px;overflow:auto}details{border-bottom:1px solid var(--line);padding:9px 0;overflow-wrap:anywhere}summary{cursor:pointer}#positions{overflow:auto}table{width:100%;text-align:right;border-collapse:collapse}td,th{padding:10px;white-space:nowrap}th{color:var(--mut);font-size:12px}footer{margin:15px 0}
+@media(max-width:1080px){main{grid-template-columns:1fr 1fr}#center{grid-column:1/-1;grid-row:1}.bottom{grid-template-columns:1fr 1fr}.bottom section:last-child{grid-column:1/-1}#stats{grid-template-columns:repeat(3,1fr)}nav{order:4;width:100%}}
+@media(max-width:660px){main,.bottom{display:flex;flex-direction:column}#center{order:-1}.stage{min-height:330px}body{padding:0 12px 20px}strong{font-size:17px}header{gap:5px}nav{gap:0}button{padding:7px 5px;font-size:12px}#stats{grid-template-columns:1fr 1fr}.badge{font-size:11px}#clock{font-size:12px}.bottom{gap:12px}}
+</style>
+<header><strong><em>❯❯❯</em> OpenClaw <em>// Intelligence Core</em></strong>
+<nav><button class="on">Overview</button><button>AI review</button><button>BTCUSD</button><button>XAUUSD</button><button>News</button></nav>
+<div id="clock"></div><button id="pause">Pause motion</button></header>
+<div id="stats"></div><div class="badge row"><b id="health">Connecting…</b><span>READ ONLY · No order controls</span></div>
+<main><aside id="markets"></aside>
+<section id="center"><h3 id="heading"></h3><div class="stage"><canvas aria-label="Activity visualization or closed M15 candles"></canvas></div><div id="caption"></div></section>
+<section><h3>Economic calendar <span>Device time</span></h3><div class="pad" id="events"></div></section></main>
+<div class="bottom">
+<section><h3>Trading P&amp;L <span>Trailing 24h</span></h3><div id="pnl" class="pad"></div></section>
+<section><h3>Review log <span>Analysis only</span></h3><div id="log" class="pad"></div></section>
+<section><h3>Risk monitor <span>Account</span></h3><div id="risk" class="pad"></div></section></div>
+<section style="margin:14px 0"><h3>Market sessions <span>Typical weekdays · holidays not checked</span></h3><div class="row pad" id="sessions"></div></section>
+<section><h3>Open positions <span>All symbols</span></h3><div id="positions"></div></section>
+<footer class="mut">BTC 1.3 · XAU 1.2 · News 0.7 &nbsp; | &nbsp; Charts use completed M15 candles. Trade P&amp;L includes profit, swap, commission and fees on buy/sell deals. Excludes deposits and separate adjustments.</footer>
+<script>
+const $=s=>document.querySelector(s), esc=v=>String(v??'—').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+const fmt=x=>Number.isFinite(x)?x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—'
+const tone=x=>x>0?'up':x<0?'down':'mut', at=s=>new Date(s*1000).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})
+const row=(a,b,c='')=>'<div class="row"><span>'+esc(a)+'</span><b class="'+c+'">'+esc(b)+'</b></div>'
+let state={},mode=0,t=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches
+const buttons=[...document.querySelectorAll('nav button')]
+function choose(i){mode=i;buttons.forEach((b,j)=>b.classList.toggle('on',i===j));render();if(i===4)$('#events').parentElement.scrollIntoView({block:'center'})}
+buttons.forEach((b,i)=>b.onclick=()=>choose(i))
+function pause(){ $('#pause').textContent=paused?'Resume motion':'Pause motion' }
+$('#pause').onclick=()=>{paused=!paused;pause()};pause()
+function spark(bars){
+ if(!bars?.length)return '<p class="mut">No chart history</p>'
+ let a=bars.map(v=>v[4]),lo=Math.min(...a),span=Math.max(...a)-lo||1
+ return '<svg viewBox="0 0 300 88" preserveAspectRatio="none"><path d="M0 25H300M0 50H300M0 75H300" stroke="#203843"/><polyline fill="none" stroke="'+(a.at(-1)>=a[0]?'#54efd2':'#ff809a')+'" stroke-width="2" points="'+a.map((p,i)=>i*300/Math.max(a.length-1,1)+','+(80-72*(p-lo)/span)).join(' ')+'"/></svg>'
+}
+function render(){
+ let s=state,m=s.markets||[{},{}],p=s.positions,pnl=s.pnl,net=pnl?Object.values(pnl).reduce((a,b)=>a+b,0):null
+ $('#health').textContent=[s.status,s.mode,s.currency,s.asof?'Updated '+at(s.asof):null].filter(Boolean).join('   /   ')
+ $('#stats').innerHTML=['Balance','Equity','Trade P&L · 24h','Floating P&L','Open positions','Free margin'].map((name,i)=>'<div><small>'+name+'</small><b class="'+(i===2?tone(net):i===3?tone(s.floating):'')+'">'+(i===4?p?.length??'—':fmt([s.balance,s.equity,net,s.floating,0,s.free][i]))+'</b></div>').join('')
+ $('#markets').innerHTML=m.map((v,i)=>'<section><h3>'+esc(v.symbol||['BTCUSD','XAUUSD'][i])+'<button data-id="'+i+'">M15 ↗</button></h3><div class="pad"><div class="row"><b class="price">'+fmt(v.bid)+'</b><small>Spread '+fmt(v.spread)+'</small></div>'+spark(v.bars)+'<div class="tape">'+Object.entries(v.review?.frames||{}).map(([k,b])=>'<span><small>'+esc(k)+'</small>'+esc(b)+'</span>').join('')+'</div><small>'+esc(v.status==='OK'?'Tick '+at(v.tick):v.status||'No quote')+'</small></div></section>').join('')
+ $('#heading').innerHTML=['Market core','Review network','BTCUSD · M15','XAUUSD · M15','Upcoming release'][mode]+'<span>'+esc(s.status)+'</span>'
+ $('#caption').textContent=['Activity artwork · no order flow data','7 BTC · 9 gold · 6 news roles · diagram only','MT5 · closed bars · local time','MT5 · closed bars · local time','Next scheduled event · local time'][mode]
+ let scroll=$('#events').scrollTop
+ $('#events').innerHTML=s.news?.length?s.news.map(v=>'<article><b>'+esc(v.code)+'</b>'+row(at(v.at),v.verdict,'gold')+'<div class="tape">'+['previous','forecast','actual'].map(k=>'<span><small>'+k+'</small>'+esc(v[k])+'</span>').join('')+'</div></article>').join(''):s.news?'No upcoming releases in feed':'Calendar unavailable or stale. Check NewsWire on MT5.'
+ $('#events').scrollTop=scroll
+ $('#pnl').innerHTML=pnl?Object.entries(pnl).map(([k,v])=>row(k,fmt(v),tone(v))).join('')+row('Total',fmt(net),tone(net)):'Trade history unavailable'
+ let open=[...document.querySelectorAll('details')].map(d=>d.open)
+ $('#log').innerHTML=m.map((v,i)=>'<details '+(open[i]?'open':'')+'><summary>'+esc(v.symbol||['BTCUSD','XAUUSD'][i])+' · '+esc(v.review?.side||'Review unavailable')+'</summary><small>'+esc(v.review?.blockers.join(' · ')||'No additional evidence')+'</small></details>').join('')+row('News panel',s.news?.[0]?.verdict||'No review')+'<small>BTC & XAU rule checks · paper only. News mode '+esc(({AI_LOKAL:'Local model',ATURAN:'Rules'})[s.news?.[0]?.mode]||'unavailable')+'</small>'
+ $('#risk').innerHTML=row('MT5 account',s.mode)+row('Target lot per system','0.06')+row('Daily loss cap · preset','None','gold')+row('External trading status','Not monitored')
+ $('#positions').innerHTML=p?.length?'<table><tr>'+['Symbol','Side','Lots','Entry','SL','TP','Profit'].map(x=>'<th>'+x+'</th>').join('')+'</tr>'+p.map(v=>'<tr>'+[v.symbol,v.side,v.lot,v.entry,v.sl||'—',v.tp||'—',fmt(v.profit)].map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</table>':'<div class="pad">'+(p?'No open positions':'Position data unavailable')+'</div>'
+ draw()
+}
+$('#markets').onclick=e=>{if(e.target.dataset.id){choose(+e.target.dataset.id+2);$('#center').scrollIntoView({block:'center'})}}
+const cv=$('canvas'),ctx=cv.getContext('2d'),mint='#54efd2',gold='#ffbf63'
+function draw(){
+ let w=cv.clientWidth,h=cv.clientHeight,x=w/2,y=h/2,r=Math.min(w,h)*.38,d=Math.min(devicePixelRatio,2)
+ if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
+ ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);ctx.textAlign='center';ctx.font='600 13px system-ui'
+ function label(s,a,b,c='#eaf6ff'){ctx.fillStyle=c;ctx.fillText(s,a,b)}
+ function line(a,b,u,v,c,l=1){ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(u,v);ctx.strokeStyle=c;ctx.lineWidth=l;ctx.stroke()}
+ function ring(a,b,q,c,g=0,len=6.29){ctx.beginPath();ctx.arc(a,b,q,g,g+len);ctx.lineWidth=1.6;ctx.strokeStyle=c;ctx.stroke()}
+ if(mode===0){
+ let grad=ctx.createRadialGradient(x,y,0,x,y,r);['white',mint,'#118476','#0a3f37','#08191e00'].forEach((c,i)=>grad.addColorStop([0,.05,.14,.36,1][i],c));ctx.fillStyle=grad;ctx.fillRect(0,0,w,h)
+ for(let j=0;j<1450;j++){
+ let q=r*(.06+.91*((j*.618034)%1)),a=Math.log(q)*1.85+(j%8)*Math.PI/4+t*.28+.23*Math.sin(13*j+t*.7)+.09*Math.sin(j*7+t)
+ let b=a+.014+.043*Math.sin(j*3)**6
+ line(x+q*Math.cos(a),y+q*Math.sin(a),x+q*Math.cos(b),y+q*Math.sin(b),j%5?'#4ce0ca65':'#aaffffe0')}
+ for(let j=0;j<120;j++)ring(x,y,r*1.04,j%5?'#287063':mint,t*.13+j*.05236,.018)
+ ;['BTC / 07','XAU / 09','NEWS / 06'].forEach((s,j)=>{let a=j*2.094-t*.21,c=[mint,gold,'#b59eff'][j];ring(x,y,r*1.11,c,a,1.7);ring(x+1.11*r*Math.cos(a),y+1.11*r*Math.sin(a),4,c);label(s,w*(j+.5)/3,h-12,c)})
+ }else if(mode===1){
+ ;[7,9,6].forEach((n,i)=>{let v=h*(i+1)/4,c=[mint,gold,'#c6adff'][i];label(['BTC','XAU','NEWS'][i],w*.1,v+4,c)
+ for(let j=0;j<n;j++){let b=v+(j-(n-1)/2)*h/40,f=(t*.45+j*.18)%1;line(w*.18,v,w*.39,b,c+'69');line(w*.39,b,w*.76,y,c+'45');ring(w*.39,b,3,c);ring(w*(.39+.37*f),b+(y-b)*f,2,c)}})
+ ring(w*.76,y,18,mint);label('Review',w*.88,y+5)
+ }else if(mode===4){
+ let e=state.news?.find(z=>z.at>Date.now()/1000);ring(x,y,r*.84,gold,t*.23,5.3)
+ label(e?.code||'No upcoming event',x,y-32);if(e){let v=Math.ceil(e.at-Date.now()/1000);label(Math.floor(v/3600)+'h '+Math.floor(v/60)%60+'m '+v%60+'s',x,y,gold);label(at(e.at),x,y+34)}
+ }else{
+ let bars=state.markets?.[mode-2]?.bars
+ if(!bars?.length)return label('No MT5 chart data',x,y)
+ let hi=Math.max(...bars.map(b=>b[2])),lo=Math.min(...bars.map(b=>b[3])),step=(w-95)/bars.length,Y=v=>25+(hi-v)*(h-72)/(hi-lo||1)
+ for(let i=0;i<=4;i++){let v=hi-(hi-lo)*i/4;line(6,Y(v),w-86,Y(v),'#1b3c46');label(fmt(v),w-44,Y(v)+4)}
+ bars.forEach(([ts,o,hi,lo,c],j)=>{let u=10+step*(j+.5),col=c>=o?mint:'#ff809a';line(u,Y(lo),u,Y(hi),col);line(u,Y(o),u,Y(c)+.1,col,step*.68)})
+ label(at(bars[0][0]),70,h-15);label(at(bars.at(-1)[0]),w-80,h-15)
+ }}
+async function poll(){
+ let ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),5000)
+ try{let res=await fetch('/snapshot',{signal:ctrl.signal,cache:'no-store'});let s=await res.json();state=s.asof&&Math.abs(Date.now()/1000-s.asof)>15?{status:'Stale · reconnecting'}:s}
+ catch{state={status:'Disconnected'}}finally{clearTimeout(timer);setTimeout(poll,3000)}
+ render()
+}
+function sessions(now){
+ return [['Sydney','Australia/Sydney',8],['Tokyo','Asia/Tokyo',9],['London','Europe/London',8],['New York','America/New_York',8]].map(([name,timeZone,start])=>{
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone,weekday:'short',hour:'2-digit',hourCycle:'h23'}).formatToParts(now).map(v=>[v.type,v.value]))
+ const active=!['Sat','Sun'].includes(parts.weekday)&&+parts.hour>=start&&+parts.hour<start+9
+ return '<span>'+name+' <b class="'+(active?'up':'mut')+'">'+(active?'In session':'Outside hours')+'</b></span>'
+ }).join('')
+}
+function clock(){ $('#sessions').innerHTML=sessions(new Date()); $('#clock').textContent=new Date().toLocaleString('en-GB')+' · '+Intl.DateTimeFormat().resolvedOptions().timeZone;if(paused&&mode===4)draw() }
+clock();setInterval(clock,1000);window.onresize=draw
+setInterval(()=>{if(!paused&&!document.hidden&&[0,1,4].includes(mode)){t+=.05;draw()}},50)
+poll()
+</script></html>

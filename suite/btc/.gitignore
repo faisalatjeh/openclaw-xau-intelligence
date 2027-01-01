@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env*
+*.csv
+*.jsonl
+*.log
+*.sqlite*
+*.ex5
+*.set
+.DS_Store
