@@ -6,6 +6,33 @@ string Number(long n)
    return DoubleToString((double)n/1000000.0,6);
 }
 
+// The first observation time is the current export, never a historical publication time.
+string LaborContext(datetime server,long shift)
+{
+   static datetime refreshed=0;
+   static string cached="";
+   if(server>=refreshed && server-refreshed<600) return cached;
+   MqlCalendarValue past[];
+   int count=CalendarValueHistory(past,server-45*86400,server-1801,"US","USD");
+   if(count<=0) return "";
+   string data="";
+   for(int j=0;j<count;j++)
+   {
+      MqlCalendarEvent meta;
+      if(!CalendarEventById(past[j].event_id,meta)) continue;
+      string c=meta.event_code;
+      if(c!="adp-nonfarm-employment-change" && c!="initial-jobless-claims" &&
+         c!="jolts-job-openings" && c!="ism-manufacturing-employment" &&
+         c!="ism-non-manufacturing-employment") continue;
+      if(past[j].actual_value==LONG_MIN || meta.time_mode!=CALENDAR_TIMEMODE_DATETIME) continue;
+      data+=StringFormat("%I64d;%s;;%s;%s;;H\n",(long)past[j].time-shift,c,
+         Number(past[j].prev_value),Number(past[j].actual_value));
+   }
+   refreshed=server;
+   cached=data;
+   return cached;
+}
+
 int ExportNews()
 {
    if(!TerminalInfoInteger(TERMINAL_CONNECTED) || StringFind(_Symbol,"XAUUSD")!=0 ||
@@ -32,6 +59,7 @@ int ExportNews()
          Number(rows[i].actual_value),Number(rows[i].revised_prev_value),
          (int)(e.importance==CALENDAR_IMPORTANCE_HIGH));
    }
+   body+=LaborContext(server,shift);
    MqlTick tick;
    if(!SymbolInfoTick(_Symbol,tick)) return 5;
    string header=StringFormat("%I64d;%s;%I64d;%.8f;%.8f\n",

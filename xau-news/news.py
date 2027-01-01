@@ -1,5 +1,6 @@
 """Standalone XAU news observer. No broker API, network or trade commands."""
 import argparse
+import labor
 import json
 import math
 import sqlite3
@@ -36,11 +37,16 @@ def parse(text,now):
         raise ValueError("Wrong symbol or stale calendar")
     price=(bid,ask) if bid and ask and 0<bid<ask and 0<=stamp-tick<=10 else None
     groups={}
+    context=[]
     for line in lines:
         at,code,f,p,a,r,high=line.split(";")
         at=int(at)
         code=code.lower()
-        if code not in SIGNS and high!="1" and not code.startswith(("fed-","fomc-")):
+        if high=="H":
+            if code in labor.LEADS and at<stamp:
+                context.append((at,code,dict(actual=number(a),previous=number(p))))
+            continue
+        if code not in SIGNS and code not in labor.LEADS and high!="1" and not code.startswith(("fed-","fomc-")):
             continue
         if not code.replace("-","").replace("_","").isalnum():
             raise ValueError("Invalid event code")
@@ -48,7 +54,7 @@ def parse(text,now):
         if code in batch:
             raise ValueError("Ambiguous release")
         batch[code]=dict(forecast=number(f),previous=number(p),actual=number(a),revision=number(r))
-    return stamp,symbol,tick,price,groups
+    return stamp,symbol,tick,price,groups,context
 
 
 def direction(value):
@@ -120,16 +126,21 @@ def distribution(db,symbol,pattern,at):
 
 
 def scan(db,text,now):
-    stamp,symbol,tick,price,groups=parse(text,now)
+    stamp,symbol,tick,price,groups,context=parse(text,now)
     db.executescript("""
     CREATE TABLE IF NOT EXISTS events(symbol TEXT,at INTEGER,state TEXT,PRIMARY KEY(symbol,at));
     CREATE TABLE IF NOT EXISTS labels(symbol TEXT,at INTEGER,pattern TEXT,horizon INTEGER,
       observed INTEGER,outcome TEXT,PRIMARY KEY(symbol,at,pattern,horizon));
     """)
+    labor.setup(db)
     reports=[]
     with db:
         db.execute("BEGIN IMMEDIATE")
+        for at,code,row in context:
+            labor.remember(db,symbol,at,stamp,code,row)
         for at,batch in sorted(groups.items()):
+            for code,row in batch.items():
+                labor.remember(db,symbol,at,stamp,code,row)
             old=db.execute("SELECT state FROM events WHERE symbol=? AND at=?",(symbol,at)).fetchone()
             state=json.loads(old[0]) if old else dict(locked={},actual={},moves={})
             if stamp<state.get("stamp",0):
@@ -148,6 +159,9 @@ def scan(db,text,now):
                 for code,row in batch.items():
                     if row["actual"] is not None:
                         state["actual"].setdefault(code,[row["actual"],row["revision"],stamp])
+            nfp=None
+            if labor.NFP in batch:
+                nfp=labor.observe(db,symbol,at,stamp,batch[labor.NFP],state.get("early",False),now)
             locked=state["locked"]
             view={}
             for code in set(batch)|set(locked):
@@ -186,7 +200,7 @@ def scan(db,text,now):
             if moves and bias in ("NAIK","TURUN"):
                 latest=moves[max(moves,key=int)]["direction"]
                 alignment="SEARAH" if latest==bias else "DATAR" if latest=="NETRAL" else "BERLAWANAN"
-            reports.append(dict(alignment=alignment,utc=datetime.fromtimestamp(at,timezone.utc).isoformat(),seconds_to_release=at-stamp,
+            reports.append(dict(nfp=nfp,alignment=alignment,utc=datetime.fromtimestamp(at,timezone.utc).isoformat(),seconds_to_release=at-stamp,
                 bias=bias,items=items,forecast_locked_at=state.get("known"),base_valid=bool(valid),
                 reaction_seconds=state["moves"],history=history))
     return dict(symbol=symbol,asof=stamp,execution=False,fresh_tick=bool(price),events=reports)
@@ -196,6 +210,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     mode=parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--file",type=Path)
+    mode.add_argument("--nfp-audit",action="store_true")
     mode.add_argument("--latest",action="store_true")
     parser.add_argument("--watch",action="store_true")
     args=parser.parse_args()
@@ -210,6 +225,10 @@ def main():
         return
     ROOT.mkdir(parents=True,exist_ok=True)
     with closing(sqlite3.connect(ROOT/"news.sqlite3")) as db:
+        if args.nfp_audit:
+            labor.setup(db)
+            print(json.dumps(dict(execution=False,nfp=labor.audit(db)),indent=2))
+            return
         while True:
             try:
                 raw=args.file.read_text(encoding="utf-8-sig")
