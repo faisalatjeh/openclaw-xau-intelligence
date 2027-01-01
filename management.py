@@ -120,8 +120,9 @@ def reserve(book,idea,prev,regime,cost):
         return dict(idea,budget=BUDGET,ounces=BUDGET/worst,addition=bool(book))
 
 
-def phase(history,start,end,cost,overlay=None):
+def phase(history,start,end,cost,overlay=None,log=None):
     rows=history.rows["M1"]
+    case=None
     variants={}
     resolved={}
     pairs=[]
@@ -137,6 +138,8 @@ def phase(history,start,end,cost,overlay=None):
         if bar.ts!=prev.ts+60:
             if variants:
                 exclusions["gap"]+=1
+                if log is not None:
+                    case["state"]="GAP"
             if book:
                 events["unresolved_gap"]+=len(book)
             variants.clear()
@@ -151,9 +154,18 @@ def phase(history,start,end,cost,overlay=None):
                 market=overlay.apply(market)
                 macro_blocks.update(market["macro"]["flags"])
             review=decide(market,prev,cost)
+            if log is not None:
+                from council import digest
+                record=dict(at=bar.ts,side=review["side"],flags=review["blockers"],
+                            session="+".join(k for k,v in market["sessions"].items() if v["active"]) or "OFF",
+                            state="WAIT" if not review["plan"] else "BUSY",plan=review["plan"],
+                            evidence=digest(dict(market,decision=review,cost_per_oz=cost)))
+                log.append(record)
         if overlay:
             if variants and overlay.cancel(next(iter(variants.values())),bar.ts):
                 exclusions["macro_cancel"]+=1
+                if log is not None:
+                    case["state"]="MACRO_CANCEL"
                 variants.clear()
                 resolved.clear()
             for name,p in list(book.items()):
@@ -162,6 +174,8 @@ def phase(history,start,end,cost,overlay=None):
                     del book[name]
         if variants and cancelled(next(iter(variants.values())),review,bar.ts):
             exclusions["cancel_or_expire"]+=1
+            if log is not None:
+                case["state"]="CANCEL_OR_EXPIRE"
             variants.clear()
             resolved.clear()
         for name,p in list(book.items()):
@@ -177,6 +191,9 @@ def phase(history,start,end,cost,overlay=None):
         if review and review["plan"]:
             if not variants:
                 variants={k:review["plan"].copy() for k in MODES}
+                if log is not None:
+                    case=record
+                    case["state"]="UNRESOLVED"
             ranked=sorted(review["candidates"],key=lambda x:(x["points"],x["net_rr"]),reverse=True)
             for idea in ranked:
                 new=reserve(book,idea,prev,market["frames"]["M5"].get("regime"),cost)
@@ -195,16 +212,25 @@ def phase(history,start,end,cost,overlay=None):
 
         for mode,p in list(variants.items()):
             outcome=step(p,mode,bar,prev,context(p),cost)
+            if log is not None and mode=="fixed" and "fill" in p:
+                case.setdefault("filled",bar.ts)
+                case["fill_price"]=p["fill"]
             if outcome:
                 why,r=outcome
                 if r is None:
                     exclusions[why]+=1
+                    if log is not None:
+                        case["state"]=why
                     variants.clear()
                     resolved.clear()
                     break
                 resolved[mode]=(why,r,"remaining" in p,p.get("extended",False))
+                if log is not None:
+                    case.setdefault("exits",{})[mode]=dict(reason=why,net_r=r,exit_bar=bar.ts)
                 del variants[mode]
         if len(resolved)==len(MODES):
+            if log is not None:
+                case["state"]="MATCHED"
             pairs.append(resolved)
             resolved={}
         for name,p in list(book.items()):
@@ -231,12 +257,12 @@ def phase(history,start,end,cost,overlay=None):
                                        k.startswith("unresolved") for k in events)))
 
 
-def study(data,cutoff,cost,overlay=None):
+def study(data,cutoff,cost,overlay=None,logs=None):
     history=History(data,cutoff)
     start,split=boundaries(history)
     rows=history.rows["M1"]
-    early=phase(history,start,split,cost,overlay)
-    later=phase(history,split,len(rows),cost,overlay)
+    early=phase(history,start,split,cost,overlay,None if logs is None else logs["early"])
+    later=phase(history,split,len(rows),cost,overlay,None if logs is None else logs["later"])
     flags=[]
     for key,report in (("early",early),("later",later)):
         if has_missing(report["macro_blocks"]):

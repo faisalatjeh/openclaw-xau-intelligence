@@ -1,6 +1,32 @@
-# OpenClaw XAU Intelligence · 0.6.0
+# OpenClaw XAU Intelligence · 0.7.0
 
 Eksperimen mandiri XAUUSD reguler. Python 3.9+. Analisis sesi memerlukan basis zona waktu IANA. Tidak ada koneksi broker dalam xau.py. Tidak mengirim order. Angka bawaan dipilih untuk eksperimen dan belum dioptimalkan.
+
+## Jurnal dan evaluasi kinerja
+
+Versi 0.7.0 menyimpan laporan secara lokal dan menguji usulan exit. Tidak ada pelatihan model atau perubahan parameter aktif. Pasang tzdata jika diperlukan. Jalankan dari folder sumber.
+
+```powershell
+python intelligence.py --example --decision --journal
+python intelligence.py --example --example-macro --council --journal
+python intelligence.py --example --example-macro --learn
+python learning.py
+python learning.py --id ID_LENGKAP --matched --limit 20
+```
+
+Ganti ID_LENGKAP dengan journal.id studi. Tanpa --matched, detail terbaru juga mencakup WAIT, BUSY, pembatalan dan hasil belum lengkap. Untuk evaluasi arsip gunakan --folder dan --asof beserta --macro jika diperlukan, seperti pada --manage. --learn otomatis menyimpan studi dan hanya bekerja pada arsip atau sampel. --journal menyimpan satu laporan --decision atau --council, termasuk hasil ulasan yang tersedia. Letakkan opsi itu pada pemanggilan terakhir dewan.
+
+### Penyimpanan
+
+SQLite di ~/.openclaw-xau-intelligence/journal.sqlite3 menyimpan hasil, bukti, waktu UTC dan ulasan lokal tanpa enkripsi aplikasi. Hindari memasukkan data pribadi dalam ulasan. Database tidak disertakan dalam Git. Perintah learning.py hanya membaca, dengan batas 1 sampai 500 catatan. Laporan identik memakai ID yang sama. Studi dengan periode yang tumpang tindih tidak boleh dijumlahkan. Berkas akan tumbuh seiring penggunaan.
+
+### Interpretasi
+
+- early dan later mengikuti pembagian kronologis --manage. Setiap pemeriksaan M5 disimpan. MATCHED menandai kasus yang selesai untuk kedelapan metode. BUSY berarti usulan terlewat saat membandingkan kasus lain. Tidak ada keuntungan atau kerugian yang diasumsikan untuk kasus tidak lengkap.
+- sessions_r memakai sesi pada waktu keputusan dan R bersih exit fixed. Sesi tumpang tindih membentuk satu kelompok. OFF berarti di luar jam riset. repeated_losses menandai minimal tiga hasil negatif dengan profil, arah, sesi dan alasan keluar sama. Pola ini hanya petunjuk untuk penelitian. DECLINE berarti rata-rata 10 kasus terakhir negatif dan turun minimal 0,25R dari 10 kasus sebelumnya dalam periode yang sama.
+- reviewers mencocokkan laporan dewan lengkap pertama pada sumber dan bukti analisis yang sama persis dengan keputusan historis M5. Untuk memperoleh kecocokan gunakan --folder --asof pada waktu keputusan yang sama persis dengan arsip, biaya serta kalender identik. Simpan penilaian sebelum membuka hasil masa depan. Laporan terminal MT5 tidak dicocokkan otomatis dengan arsip CSV. Latihan historis bisa dipengaruhi pengetahuan penilai tentang hasil berikutnya.
+- agreement mengukur kesesuaian suara dengan tanda hasil fixed pada kasus simulasi yang cocok. Dua PASS selaras dengan hasil positif. VETO selaras dengan hasil negatif. UNCERTAIN dan hasil nol dikeluarkan. Tanpa sampel nilainya null. Angka ini mencakup uji hipotetis atas kandidat ditolak (hypothetical) dan kandidat disetujui untuk simulasi (approved). Ini bukan akurasi prediksi harga, bukti kemampuan agen atau hasil broker.
+- retest hanya memilih metode dari sedikitnya 30 pasangan awal. Total R harus positif dan melampaui fixed tanpa memperburuk drawdown tertutup. Metode itu harus kembali memenuhi kriteria pada minimal 15 pasangan berikutnya. NO_CANDIDATE berarti tidak ada pilihan awal. HOLD menandai sampel sintetis atau hambatan kualitas saat ada kandidat, REJECT berarti gagal uji dan REVIEW_ONLY berarti perlu penelitian lebih lanjut. Pemilihan di antara beberapa metode bisa menghasilkan kecocokan kebetulan. Tidak ada promosi otomatis.
 
 ## Dewan AI sembilan peran
 

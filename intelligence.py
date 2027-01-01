@@ -3,6 +3,7 @@ import argparse
 import json
 import math
 import random
+import sqlite3
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -215,18 +216,22 @@ if __name__=="__main__":
     cli.add_argument("--reviews",type=Path)
     cli.add_argument("--challenges",type=Path)
     actions.add_argument("--decision",action="store_true")
+    actions.add_argument("--learn",action="store_true",help="Journal a paired historical study and review exit performance")
+    cli.add_argument("--journal",action="store_true",help="Save decision or council output in a local journal")
     actions.add_argument("--manage",action="store_true",help="Compare matched exits and a separate adaptive book")
     actions.add_argument("--compare",action="store_true")
     cli.add_argument("--cost",type=float,default=.10,help="Round trip USD/oz excluding spread")
     a=cli.parse_args()
     try:
+        if a.journal and not (a.decision or a.council):
+            cli.error("--journal requires --decision or --council")
         if (a.reviews or a.challenges) and not a.council:
             cli.error("Review files require --council")
         if a.challenges and not a.reviews:
             cli.error("--challenges requires --reviews")
         if not 0<=a.cost<math.inf:
             cli.error("Invalid round-trip cost")
-        if (a.compare or a.manage) and a.mt5:
+        if (a.compare or a.manage or a.learn) and a.mt5:
             cli.error("Use --folder or --example for historical comparison")
         if a.folder:
             if not a.asof or not 0<a.asof<=time.time():
@@ -236,7 +241,7 @@ if __name__=="__main__":
         elif a.asof is not None:
             cli.error("--asof requires --folder")
         elif a.example:
-            data,stamp=example(a.compare or a.manage)
+            data,stamp=example(a.compare or a.manage or a.learn)
             source="SYNTHETIC"
         else:
             import MetaTrader5 as api
@@ -255,7 +260,10 @@ if __name__=="__main__":
         if a.macro and a.example:
             cli.error("Do not mix external data with synthetic prices")
         overlay=sample(stamp) if a.example_macro else load(a.macro) if a.macro else None
-        if a.manage:
+        if a.learn:
+            from learning import learn
+            output=learn(data,stamp,a.cost,overlay,source)
+        elif a.manage:
             from management import study
             output=study(data,stamp,a.cost,overlay)
         elif a.compare:
@@ -276,8 +284,11 @@ if __name__=="__main__":
             from council import read_rows, review
             output["council"]=review(output,source,read_rows(a.reviews) if a.reviews else None,
                                      read_rows(a.challenges) if a.challenges else None)
-        print(json.dumps(dict(source=source,**output),allow_nan=False,indent=2))
+        if a.journal:
+            from learning import remember
+            output["journal"]=remember(output,source)
+        print(json.dumps(dict(output,source=source),allow_nan=False,indent=2))
     except ZoneInfoNotFoundError:
         cli.error("Install timezone data with python -m pip install tzdata")
-    except (ValueError,KeyError,TypeError,AttributeError,ImportError,OSError,OverflowError) as err:
+    except (sqlite3.Error,ValueError,KeyError,TypeError,AttributeError,ImportError,OSError,OverflowError) as err:
         cli.error(str(err))
