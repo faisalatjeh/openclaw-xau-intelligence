@@ -1,6 +1,33 @@
-# OpenClaw XAU Intelligence · 0.7.0
+# OpenClaw XAU Intelligence · 0.8.0
 
 Eksperimen mandiri XAUUSD reguler. Python 3.9+. Analisis sesi memerlukan basis zona waktu IANA. Tidak ada koneksi broker dalam xau.py. Tidak mengirim order. Angka bawaan dipilih untuk eksperimen dan belum dioptimalkan.
+
+## Pemeriksaan broker di VPS Windows
+
+broker.py hanya membaca akun aktif dan menghitung estimasi. Jalankan pada host yang memiliki Python, modul MetaTrader5 dan terminal Exness yang dimaksud. Gunakan nama simbol persis dari Market Watch. Pilih salah satu perintah sesuai jenis akun yang sudah login.
+
+```powershell
+python broker.py --symbol XAUUSD --expect demo
+python broker.py --symbol XAUUSD --expect real
+```
+
+--expect hanya memeriksa jenis akun. Jika ada beberapa terminal, pastikan yang dimaksud terpilih sebelum pemeriksaan. Program tidak meminta identitas akun, mengubah izin atau mengirim order. Perintah dasar menampilkan spesifikasi, spread, waktu kuotasi UTC dan jumlah posisi serta order tertunda dalam kelompok XAUUSD. HOLD dengan inspection_only_no_macro berarti pemeriksaan dasar saja.
+
+### Estimasi untuk usulan dewan
+
+Ikuti alur dua putaran di bawah pada terminal yang sama. Gunakan perintah berikut sebagai pengganti intelligence.py --council --mt5. Setiap panggilan mengambil ulang data. Tambahkan --reviews kemudian --challenges sesuai tahap. Ulasan dari arsip tidak berlaku untuk terminal.
+
+```powershell
+python broker.py --symbol XAUUSD --expect demo --macro "$HOME/macro.json" --reviews first.json --challenges second.json
+```
+
+- Usulan harus lolos validasi makro dan kedua putaran dalam menit UTC yang sama. Keputusan akhir untuk pemeriksaan ini adalah status terluar. Usulan dewan sendiri belum memeriksa broker. Tanpa PASS lengkap atau bila ada posisi maupun pending XAUUSD pada akun, estimasi ditahan. Ini lebih ketat dari eksperimen portofolio tiga slot yang terpisah.
+- --risk 0.0025 menetapkan anggaran simulasi maksimal 0,25% ekuitas, dapat diperkecil. --cost 0.10 adalah biaya normal pulang pergi dalam USD per ons di luar spread. --slip 0.05 menambahkan pergeseran merugikan per sisi dalam USD per ons, kecuali sisi masuk LIMIT. Ini asumsi uji, bukan pengukuran slippage aktual.
+- Program menolak harga di luar kelipatan tick, spread lebih dari dua kali acuan, jarak stop tidak cukup atau rasio imbalan terhadap risiko setelah biaya di bawah 1,25. Volume dibulatkan turun ke langkah lot dan dilewatkan bila kurang dari minimum. Kerugian harga ke SL serta margin dihitung ulang untuk lot terpilih dalam mata uang akun. Margin perkiraan dibatasi 20% dari margin bebas. Harga yang melompat, swap atau biaya aktual dapat membuat kerugian lebih besar.
+- Gangguan koneksi, akun berbeda, data hilang atau kuotasi lebih tua dari 10 detik menghentikan pemeriksaan. Perubahan harga, inventaris atau anggaran selama evaluasi dapat menghasilkan HOLD. Jalankan ulang dengan data dan penilaian baru. Tidak ada koneksi ulang otomatis, pengiriman transaksi atau penutupan posisi.
+- PAPER_CHECK_ONLY berarti estimasi tersedia. Izin global terminal untuk mengirim transaksi, sesi pasar dan penerimaan server tidak diuji. Jangan mengaktifkan Algo Trading untuk pemeriksaan ini. Hanya ID kasus dan waktu pencatatan disimpan di ~/.openclaw-xau-intelligence/checks.sqlite3. Usulan yang sudah lolos pada jenis akun, simbol, menit dan profil pengguna lokal yang sama ditahan saat diulang. Dua akun sejenis yang berbagi folder ini dapat saling memblokir. Ini tidak mengunci terminal lain.
+
+Rujukan teknis MT5 meliputi [detail simbol](https://www.mql5.com/en/docs/python_metatrader5/mt5symbolinfo_py), [posisi](https://www.mql5.com/en/docs/python_metatrader5/mt5positionsget_py), [order tertunda](https://www.mql5.com/en/docs/python_metatrader5/mt5ordersget_py), [estimasi laba/rugi](https://www.mql5.com/en/docs/python_metatrader5/mt5ordercalcprofit_py) dan [margin](https://www.mql5.com/en/docs/python_metatrader5/mt5ordercalcmargin_py).
 
 ## Jurnal dan evaluasi kinerja
 
