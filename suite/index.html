@@ -13,11 +13,14 @@ canvas{position:absolute;width:100%;height:100%;top:0;left:0}#caption{text-align
 #events{max-height:480px;overflow:auto}article{border-bottom:1px solid var(--line);padding:14px 1px}article:first-child{padding-top:0}article>b{font-size:16px}.tape{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}.tape span{background:#112632;flex:1;text-align:center;border-radius:5px;padding:5px;font-size:12px}.tape small{display:block}svg{width:100%;height:88px;display:block}.price{font-size:24px;font-weight:650}.bottom{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:14px;margin:14px 0}.bottom .pad{max-height:280px;overflow:auto}details{border-bottom:1px solid var(--line);padding:9px 0;overflow-wrap:anywhere}summary{cursor:pointer}#positions{overflow:auto}table{width:100%;text-align:right;border-collapse:collapse}td,th{padding:10px;white-space:nowrap}th{color:var(--mut);font-size:12px}footer{margin:15px 0}
 @media(max-width:1080px){main{grid-template-columns:1fr 1fr}#center{grid-column:1/-1;grid-row:1}.bottom{grid-template-columns:1fr 1fr}.bottom section:last-child{grid-column:1/-1}#stats{grid-template-columns:repeat(3,1fr)}nav{order:4;width:100%}}
 @media(max-width:660px){main,.bottom{display:flex;flex-direction:column}#center{order:-1}.stage{min-height:330px}body{padding:0 12px 20px}strong{font-size:17px}header{gap:5px}nav{gap:0}button{padding:7px 5px;font-size:12px}#stats{grid-template-columns:1fr 1fr}.badge{font-size:11px}#clock{font-size:12px}.bottom{gap:12px}}
+.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px 28px}.checks .row{border-top:1px solid var(--line);font-size:13px}.checks b{overflow-wrap:anywhere}
 </style>
 <header><strong><em>❯❯❯</em> OpenClaw <em>// Intelligence Core</em></strong>
 <nav><button class="on">Overview</button><button>AI review</button><button>BTCUSD</button><button>XAUUSD</button><button>News</button></nav>
 <div id="clock"></div><button id="pause">Pause motion</button></header>
 <div id="stats"></div><div class="badge row"><b id="health">Connecting…</b><span>READ ONLY · No order controls</span></div>
+<section style="margin-bottom:14px"><h3>BTCUSD · Demo diagnostics <span>Read only · 0.06 lot</span></h3>
+<div class="pad" id="diagnostics">Waiting for MT5</div></section>
 <main><aside id="markets"></aside>
 <section id="center"><h3 id="heading"></h3><div class="stage"><canvas aria-label="Activity visualization or closed M15 candles"></canvas></div><div id="caption"></div></section>
 <section><h3>Economic calendar <span>Device time</span></h3><div class="pad" id="events"></div></section></main>
@@ -44,7 +47,19 @@ function spark(bars){
  let a=bars.map(v=>v[4]),lo=Math.min(...a),span=Math.max(...a)-lo||1
  return '<svg viewBox="0 0 300 88" preserveAspectRatio="none"><path d="M0 25H300M0 50H300M0 75H300" stroke="#203843"/><polyline fill="none" stroke="'+(a.at(-1)>=a[0]?'#54efd2':'#ff809a')+'" stroke-width="2" points="'+a.map((p,i)=>i*300/Math.max(a.length-1,1)+','+(80-72*(p-lo)/span)).join(' ')+'"/></svg>'
 }
+function diagnostics(d){
+ if(!d)return 'Checks unavailable · No trading status inferred'
+ const pct=x=>Number.isFinite(x)?x.toFixed(3)+'%':'—'
+ const risk=(r,side)=>'<b class="'+(r[side]==null?'mut':r[side]>.1?'down':'up')+'">'+pct(r[side])+'</b>'
+ return row('Estimated blockers',d.blocks.join(' · ')||'None observed · EA status unknown',d.blocks.length?'gold':'mut')+
+ '<div class="checks"><div>'+row('US calendar · next 48h',d.probe)+row('NewsWire',d.calendar)+'</div><div>'+
+ ['BUY','SELL'].map(k=>row(k+' margin',d.margin[k]||'Unavailable')).join('')+'</div><div>'+
+ '<small>SL risk · Buy / Sell · 0.10% default budget</small>'+
+ d.scenarios.map(r=>'<div class="row"><span>'+esc(r.name)+'</span><span>'+risk(r,'BUY')+' / '+risk(r,'SELL')+'</span></div>').join('')+
+ '</div></div><small>Estimates from 24 closed M5 bars. Excludes costs and slippage. No EA or order controls.</small>'
+}
 function render(){
+ $('#diagnostics').innerHTML=diagnostics(state.checks)
  let s=state,m=s.markets||[{},{}],p=s.positions,pnl=s.pnl,net=pnl?Object.values(pnl).reduce((a,b)=>a+b,0):null
  $('#health').textContent=[s.status,s.mode,s.currency,s.asof?'Updated '+at(s.asof):null].filter(Boolean).join('   /   ')
  $('#stats').innerHTML=['Balance','Equity','Trade P&L · 24h','Floating P&L','Open positions','Free margin'].map((name,i)=>'<div><small>'+name+'</small><b class="'+(i===2?tone(net):i===3?tone(s.floating):'')+'">'+(i===4?p?.length??'—':fmt([s.balance,s.equity,net,s.floating,0,s.free][i]))+'</b></div>').join('')

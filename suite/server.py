@@ -1,5 +1,6 @@
 """Read-only local dashboard for the three isolated skills."""
 import argparse
+import diagnostics
 import json
 import math
 import subprocess
@@ -118,6 +119,16 @@ def collect(api, args):
                     raise RuntimeError("Terminal not available")
                 now=int(time.time())
                 result,key,wire=snapshot(api,symbols,now)
+                if args.btc=="BTCUSD":
+                    try:
+                        account=api.account_info()
+                        if identity(account)!=key:
+                            raise RuntimeError("Account changed")
+                        result["checks"]=diagnostics.inspect_demo(api,account,wire,now)
+                    except Exception:
+                        result["checks"]=None
+                    if identity(api.account_info())!=key:
+                        raise RuntimeError("Account changed")
                 if key!=previous:
                     cache.clear()
                     due.clear()
@@ -183,13 +194,14 @@ if __name__=="__main__":
     p.add_argument("--xau",default="XAUUSD")
     p.add_argument("--external-news",action="store_true")
     p.add_argument("--no-browser",action="store_true")
+    p.add_argument("--port",type=int,choices=(8787,8788),default=8787)
     args=p.parse_args()
     if not args.btc.startswith("BTCUSD") or not args.xau.startswith("XAUUSD"):
         p.error("Use exact BTCUSD and XAUUSD Market Watch symbols")
     import MetaTrader5 as mt5
-    with ThreadingHTTPServer(("127.0.0.1",8787),Handler) as http:
+    with ThreadingHTTPServer(("127.0.0.1",args.port),Handler) as http:
         threading.Thread(target=collect,args=(mt5,args),daemon=True).start()
-        url="http://127.0.0.1:8787/"
+        url=f"http://127.0.0.1:{args.port}/"
         print(url,"Read only. Ctrl+C to stop.")
         if not args.no_browser:
             webbrowser.open(url)

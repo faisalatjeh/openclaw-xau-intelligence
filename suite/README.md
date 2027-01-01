@@ -33,3 +33,9 @@ Installer menjaga instalasi lama. Folder skill dengan berkas yang sama bisa dipa
 ## Versi dan pengujian
 
 BTC 1.3.0 merupakan snapshot [openclaw-btc-mt5](https://github.com/faisalatjeh/openclaw-btc-mt5/tree/1c03bd3e707d641b9db7ae8a4046010854cefed9). XAU 1.2.0 dan News 0.7.0 berasal dari repositori ini. Untuk menguji dari akar ZIP tanpa mengakses broker gunakan `python suite/setup_suite.py --check`. Pemeriksaan mencakup staging sementara, kontrak laporan, feed contoh, respons HTTP dalam memori, dan akun tiruan. Uji Windows yang masih diperlukan meliputi pip, MT5, kompilasi NewsWire, browser, dan validasi terhadap riwayat deal.
+
+### BTCUSD demo diagnostics
+
+The read-only panel compares the installed NewsWire feed with an optional independent 48-hour US/USD query. Compile CalendarProbe.mq5 under MQL5/Scripts and run it on a separate, unused chart. It only writes CouncilCalendar.txt. Restart it after MT5 restarts. Zero returned events does not prove there are no releases. Never infer entry permission from the panel.
+
+For a parallel preview with the original monitor running, use the installed venv interpreter with server.py --port 8788 --external-news. The BTC check estimates default risk for 0.06 lot and shows zero margin separately from failed API calls. Extreme leverage is a possible explanation, not a confirmed account setting. Keep the executing EA and publisher independent. No new order permissions or changes to the 0.10% baseline.

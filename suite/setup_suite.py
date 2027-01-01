@@ -54,7 +54,7 @@ def install(home, offline=False):
                 folder.mkdir()
                 for f in files(src):
                     shutil.copy2(f, folder)
-            for f in ("Start.cmd", "server.py", "index.html", "README.md"):
+            for f in ("Start.cmd", "server.py", "diagnostics.py", "index.html", "README.md"):
                 shutil.copy2(HERE/f, app)
             for name in pending:
                 (Path(tmp)/name).rename(skills/name)
