@@ -23,3 +23,9 @@ Gunakan snapshots sesuai lead_minutes. Tunjukkan forecast yang terkunci, estimat
 ## Arsip v0.3.0
 
 Jika diminta menguji sejarah NFP, jalankan python "{baseDir}/history.py" dengan --details untuk tiap rilis. Gunakan --ticks dengan lokasi CSV dari pengguna atau --mt5 pada host yang diminta pengguna jika diizinkan. Tanpa data tick laporkan bahwa arah XAUUSD tidak dapat dinilai. Bedakan angka awal BLS, perkiraan artikel sehari sebelumnya, median tiga periode dan regresi AR(1). Sajikan n dan galat absolut rata-rata hanya pada periode berpasangan. Jangan mengubah arsip ini menjadi data latihan seolah forecast H-5 menit tersedia. Pengujian arah sesudah angka keluar tidak membuktikan kemampuan prediksi sebelum rilis.
+
+## CPI v0.4.0
+
+Untuk CPI bulanan AS baca cpi di setiap peristiwa. Pisahkan headline dan core. Tampilkan forecast H-5, estimasi utama, selisih dalam poin persentase dan status. Periksa observed, missing dan waktu data. Bedakan PPI dan upah yang tersedia dari input tambahan manual. expanded merupakan pembanding. Jika fed_context tersedia, jelaskan perubahan peluang pemangkasan untuk rapat yang sama tanpa menyimpulkan keputusan Fed. Jangan menebak data hilang.
+
+Jika cpi.gold menunjukkan tekanan bersyarat, nyatakan bahwa itu hipotesis prarilis yang belum divalidasi untuk XAUUSD. Ketika angka tersedia, bandingkan first_seen dengan estimasi H-5, lalu periksa bias dari forecast terakhir dan respons emas pada 60/300/900 detik. Jika kedua forecast berbeda, katakan demikian. Untuk audit gunakan python "{baseDir}/news.py" --cpi-audit. Pisahkan periode pemilihan dan evaluasi 2025 serta laporkan satuan dan jumlah sampel. Jangan mengubah hasil ini menjadi perintah transaksi.

@@ -1,4 +1,54 @@
-# XAU News · 0.3.0
+# XAU News · 0.4.0
+
+## CPI AS dan hipotesis reaksi XAUUSD
+
+Versi ini menambahkan CPI umum dan inti bulanan, dalam persen perubahan bulanan yang disesuaikan musiman. Tidak ada order, layanan data berbayar atau kunci API. Untuk memperbarui, hentikan proses lama, pindahkan folder skill lama ke luar direktori skills, jalankan `python install_news.py` dari paket baru, lalu ganti dan kompilasi ulang NewsWire.mq5 di MetaEditor. Ikuti petunjuk pemasangan Windows di bawah. Jurnal tidak perlu dihapus.
+
+```powershell
+Set-Location "$HOME\.openclaw\skills\xau-news"
+python news.py --cpi-audit
+python news.py --file "C:\LOKASI_TERMINAL\MQL5\Files\XauNews.txt" --watch
+```
+
+Jalankan sebelum H-6 menit. Pengawas mengambil observasi terakhir dalam menit sebelum batas H-5 menit. Tanpa snapshot itu, laporan sesudah batas menampilkan NO_PRE_RELEASE_SNAPSHOT. Jika data kurang, DATA_KURANG dan TUNGGU berarti tidak ada arah yang dapat dilaporkan. Periksa kode kalender dan skala asli di terminal. Nilai 0.3 berarti perubahan 0,3%, bukan 30%. Observasi lama dari terminal bisa sudah direvisi.
+
+Model dasar memerlukan PPI bulanan dan pertumbuhan upah per jam paling lama 45 hari, serta tiga rilis CPI inti dalam 115 hari. Perkiraan CPI umum menggunakan regresi ridge dengan CPI inti sebelumnya, PPI dan upah. CPI inti menggunakan median tiga rilisnya. Bandingkan masing-masing dengan forecast kalender pada saat pencatatan. TEKANAN_TURUN hanya bila keduanya sekurangnya 0,10 poin persentase di atas forecast. TEKANAN_NAIK memerlukan kondisi sebaliknya. Selisih berlawanan arah berarti CAMPURAN. Ambang ini adalah hipotesis eksploratif. Sesudah rilis, first_seen menunjukkan actual pertama yang tertangkap dan galat bertanda actual dikurangi estimasi. Laporan bias memakai snapshot kalender terakhir sebelum rilis yang dapat berbeda dari H-5 menit. Periksa perubahan harga emas secara terpisah.
+
+### Konteks tambahan opsional
+
+Tambahkan `--inflation-context "C:\Data\konteks.json"` ke perintah pengawas jika data berikut tersedia. Isian berikut ilustrasi, bukan data pasar. Gunakan detik Unix UTC untuk semua waktu. release_utc harus sama persis dengan jadwal CPI.
+
+```json
+{
+  "release_utc": 1800000000,
+  "gas": {"known": 1799990000, "value": 2.4},
+  "wti": {"known": 1799990000, "value": -1.1},
+  "shelter": {"known": 1799000000, "value": 0.3},
+  "fed": [
+    {"meeting": 1800500000, "known": 1799900000, "cut_pct": 30},
+    {"meeting": 1800500000, "known": 1799990000, "cut_pct": 40}
+  ]
+}
+```
+
+gas dan wti adalah perubahan persen rata-rata tiga pengamatan mingguan pertama bulan acuan terhadap tiga pengamatan pertama bulan sebelumnya. shelter adalah perubahan bulanan komponen tempat tinggal dari rilis CPI sebelumnya. known adalah waktu data tersedia. Data ini dimasukkan manual dan hanya memengaruhi pembanding expanded. Gunakan dua pengamatan peluang pemangkasan untuk rapat Fed yang sama dengan definisi yang sama. Pengamatan pertama maksimal tujuh hari, terakhir maksimal sehari. Perubahan dilaporkan dalam poin persentase dan tidak menentukan arah secara otomatis. Jika tidak tersedia, abaikan bidangnya. Jangan membuat angka pengganti. [CME FedWatch](https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool) menjelaskan ekspektasi yang tersirat dari futures.
+
+### Evaluasi kronologis
+
+inflation.tsv menyimpan 44 periode Januari 2022–Agustus 2025. Tautan arsip BLS untuk CPI, PPI dan upah tersedia per baris. CPI diambil dari Table A. Untuk upah yang hanya dilaporkan sebagai perubahan sen, persentase diturunkan dari angka upah sekarang dan sebelumnya lalu dibulatkan satu desimal. energy.tsv menyimpan tiga pengamatan mingguan pertama untuk [bensin reguler AS](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=EMM_EPMR_PTE_NUS_DPG) dan [WTI](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=RWTC) dari EIA. Seri energi adalah arsip yang tersedia saat pengumpulan, tanpa rekaman versi awal per hari. Perbandingan expanded mengasumsikan observasi tersebut sudah tersedia dan dapat dipengaruhi revisi.
+
+Pada setiap bulan, gunakan PPI dan upah terakhir yang sudah dirilis sebelum H-5 menit, dan nilai CPI inti serta shelter dari bulan sebelumnya. Latih ulang regresi hanya pada bulan terdahulu dengan standardisasi data latih dan penalti tetap 5. Model expanded menambah shelter serta, khusus CPI umum, bensin dan minyak. Bulan pertama untuk membentuk lag. Model live memakai arsip bawaan sampai Agustus 2025 dan tidak memperbarui koefisien dari jurnal secara otomatis.
+
+Galat absolut rata-rata dalam poin persentase, makin kecil makin baik.
+
+| Periode acuan | Target | N | Median 3 | Dasar | Diperluas |
+|---|---|---:|---:|---:|---:|
+| 2023–2024 | Umum | 24 | 0,2042 | 0,1542 | 0,1753 |
+| 2023–2024 | Inti | 24 | 0,0833 | 0,0886 | 0,0877 |
+| Jan–Agu 2025 | Umum | 8 | 0,1750 | 0,1608 | 0,0985 |
+| Jan–Agu 2025 | Inti | 8 | 0,0875 | 0,0999 | 0,1004 |
+
+Periode pertama dipakai untuk memilih pendekatan, periode kedua untuk pemeriksaan terpisah dengan pelatihan bergulir. Delapan observasi tidak cukup untuk memastikan keunggulan. Evaluasi ini tidak memiliki konsensus historis H-5 menit atau harga emas. Angka di tabel tidak mengukur kejutan terhadap pasar, akurasi arah emas atau profit transaksi.
 
 ## Arsip NFP dan reaksi XAUUSD
 

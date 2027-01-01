@@ -1,6 +1,7 @@
 """Standalone XAU news observer. No broker API, network or trade commands."""
 import argparse
 import labor
+import inflation
 import json
 import math
 import sqlite3
@@ -41,12 +42,12 @@ def parse(text,now):
     for line in lines:
         at,code,f,p,a,r,high=line.split(";")
         at=int(at)
-        code=code.lower()
+        code=inflation.ALIASES.get(code.lower(),code.lower())
         if high=="H":
-            if code in labor.LEADS and at<stamp:
+            if (code in labor.LEADS or code in inflation.LEADS) and at<stamp:
                 context.append((at,code,dict(actual=number(a),previous=number(p))))
             continue
-        if code not in SIGNS and code not in labor.LEADS and high!="1" and not code.startswith(("fed-","fomc-")):
+        if code not in SIGNS and code not in labor.LEADS and code not in inflation.LEADS and high!="1" and not code.startswith(("fed-","fomc-")):
             continue
         if not code.replace("-","").replace("_","").isalnum():
             raise ValueError("Invalid event code")
@@ -125,7 +126,7 @@ def distribution(db,symbol,pattern,at):
     return out
 
 
-def scan(db,text,now):
+def scan(db,text,now,extra=None):
     stamp,symbol,tick,price,groups,context=parse(text,now)
     db.executescript("""
     CREATE TABLE IF NOT EXISTS events(symbol TEXT,at INTEGER,state TEXT,PRIMARY KEY(symbol,at));
@@ -133,14 +134,17 @@ def scan(db,text,now):
       observed INTEGER,outcome TEXT,PRIMARY KEY(symbol,at,pattern,horizon));
     """)
     labor.setup(db)
+    inflation.setup(db)
     reports=[]
     with db:
         db.execute("BEGIN IMMEDIATE")
         for at,code,row in context:
             labor.remember(db,symbol,at,stamp,code,row)
+            inflation.remember(db,symbol,at,stamp,code,row)
         for at,batch in sorted(groups.items()):
             for code,row in batch.items():
                 labor.remember(db,symbol,at,stamp,code,row)
+                inflation.remember(db,symbol,at,stamp,code,row)
             old=db.execute("SELECT state FROM events WHERE symbol=? AND at=?",(symbol,at)).fetchone()
             state=json.loads(old[0]) if old else dict(locked={},actual={},moves={})
             if stamp<state.get("stamp",0):
@@ -159,6 +163,7 @@ def scan(db,text,now):
                 for code,row in batch.items():
                     if row["actual"] is not None:
                         state["actual"].setdefault(code,[row["actual"],row["revision"],stamp])
+            cpi=inflation.observe(db,symbol,at,stamp,now,batch,state,extra)
             nfp=None
             if labor.NFP in batch:
                 nfp=labor.observe(db,symbol,at,stamp,batch[labor.NFP],state.get("early",False),now)
@@ -200,7 +205,7 @@ def scan(db,text,now):
             if moves and bias in ("NAIK","TURUN"):
                 latest=moves[max(moves,key=int)]["direction"]
                 alignment="SEARAH" if latest==bias else "DATAR" if latest=="NETRAL" else "BERLAWANAN"
-            reports.append(dict(nfp=nfp,alignment=alignment,utc=datetime.fromtimestamp(at,timezone.utc).isoformat(),seconds_to_release=at-stamp,
+            reports.append(dict(cpi=cpi,nfp=nfp,alignment=alignment,utc=datetime.fromtimestamp(at,timezone.utc).isoformat(),seconds_to_release=at-stamp,
                 bias=bias,items=items,forecast_locked_at=state.get("known"),base_valid=bool(valid),
                 reaction_seconds=state["moves"],history=history))
     return dict(symbol=symbol,asof=stamp,execution=False,fresh_tick=bool(price),events=reports)
@@ -210,10 +215,15 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     mode=parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--file",type=Path)
+    mode.add_argument("--cpi-audit",action="store_true")
+    parser.add_argument("--inflation-context",type=Path)
     mode.add_argument("--nfp-audit",action="store_true")
     mode.add_argument("--latest",action="store_true")
     parser.add_argument("--watch",action="store_true")
     args=parser.parse_args()
+    if args.cpi_audit:
+        print(json.dumps(inflation.evaluate(),indent=2))
+        return
     if args.latest:
         try:
             report=json.loads((ROOT/"latest.json").read_text(encoding="utf8"))
@@ -232,8 +242,9 @@ def main():
         while True:
             try:
                 raw=args.file.read_text(encoding="utf-8-sig")
-                report=scan(db,raw,int(time.time()))
-            except (ValueError,OSError,OverflowError) as exc:
+                extra=json.loads(args.inflation_context.read_text(encoding="utf-8-sig")) if args.inflation_context else None
+                report=scan(db,raw,int(time.time()),extra)
+            except (ValueError,OSError,OverflowError,KeyError,TypeError,AttributeError) as exc:
                 report=dict(execution=False,status="TIDAK_TERSEDIA",reason=str(exc))
             output=json.dumps(report,ensure_ascii=True,indent=2)
             tmp=ROOT/"latest.tmp"

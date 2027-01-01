@@ -13,7 +13,7 @@ string LaborContext(datetime server,long shift)
    static string cached="";
    if(server>=refreshed && server-refreshed<600) return cached;
    MqlCalendarValue past[];
-   int count=CalendarValueHistory(past,server-45*86400,server-1801,"US","USD");
+   int count=CalendarValueHistory(past,server-115*86400,server-1801,"US","USD");
    if(count<=0) return "";
    string data="";
    for(int j=0;j<count;j++)
@@ -21,7 +21,10 @@ string LaborContext(datetime server,long shift)
       MqlCalendarEvent meta;
       if(!CalendarEventById(past[j].event_id,meta)) continue;
       string c=meta.event_code;
-      if(c!="adp-nonfarm-employment-change" && c!="initial-jobless-claims" &&
+      bool core=(c=="core-cpi-mm" || c=="consumer-price-index-ex-food-energy-mm");
+      if(!core && past[j].time<server-45*86400) continue;
+      if(!core && c!="ppi-mm" && c!="producer-price-index-mm" &&
+         c!="average-hourly-earnings-mm" && c!="adp-nonfarm-employment-change" && c!="initial-jobless-claims" &&
          c!="jolts-job-openings" && c!="ism-manufacturing-employment" &&
          c!="ism-non-manufacturing-employment") continue;
       if(past[j].actual_value==LONG_MIN || meta.time_mode!=CALENDAR_TIMEMODE_DATETIME) continue;
