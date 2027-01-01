@@ -11,6 +11,7 @@ from html import escape
 from pathlib import Path
 from news import ROOT,scan
 import sources
+import panel
 
 CODES={"nonfarm-payrolls":"NFP","cpi-mm":"CPI","core-cpi-mm":"CPI",
        "pce-price-index-mm":"PCE","core-pce-price-index-mm":"PCE",
@@ -24,6 +25,7 @@ def utc(t):
 
 
 def setup(db):
+    panel.setup(db)
     db.executescript("""
     CREATE TABLE IF NOT EXISTS official(kind TEXT,day TEXT,known INTEGER,body TEXT,
        PRIMARY KEY(kind,day,known));
@@ -125,6 +127,7 @@ def process(db,report,now):
                 if h in ("60","300","900") and at+int(h)<=move["tick"]<=now:
                     db.execute("INSERT OR IGNORE INTO outcomes VALUES(?,?,?,?,?)",(*key,int(h),move["direction"]))
             row=dict(symbol=symbol,kind=kind,utc=utc(at),seen=stamp,bias=event["bias"],
+                     history=event.get("history",{}),overlap=len(groups)>1,fresh_tick=report.get("fresh_tick"),
                      details=event.get({"NFP":"nfp","CPI":"cpi","FOMC":"fed","PRESS":"fed"}.get(kind,"")),
                      items=list(items.values()),moves=event["reaction_seconds"])
             if left>0:
@@ -132,6 +135,23 @@ def process(db,report,now):
             else:
                 db.execute("INSERT OR REPLACE INTO daily VALUES(?,?,?,?)",(*key,json.dumps(row)))
     return upcoming,notices,active
+
+
+def record_panel(db,report,now):
+    for row in report["upcoming"]+report["released"]:
+        result=row["panel"]
+        side={"BULLISH":"NAIK","BEARISH":"TURUN"}.get(result["verdict"])
+        at=int(datetime.fromisoformat(row["utc"]).timestamp())
+        if not side or not 0<=now-row["seen"]<=45:
+            continue
+        if 300<=at-now<360 and result["phase"]=="PRA":
+            phase="PRA_5M"
+        elif 0<=now-at<60 and result["phase"]=="PASCA":
+            phase="PASCA_60D"
+        else:
+            continue
+        label="PANEL_"+result["mode"]+"_"+phase
+        save_outlook(db,(row["symbol"],at,row["kind"]),label,now,side)
 
 
 def audit(db):
@@ -191,6 +211,16 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>XAU News · Riset</h
                 page+=" · "+escape((r.get("official") or {}).get("status","TANPA DOKUMEN"))
             if k=="all_time":
                 page+=f' · sesuai {r["hits"]}/{r["n"]} · berlawanan {r["opposite"]} · datar {r["flat"]}'
+            if "panel" in r:
+                result=r["panel"]
+                page+="<p><strong>"+escape(result["verdict"])+"</strong> · "+escape(result["mode"])+" · "+escape(result.get("status",result["chief"]["reason"]))+"</p>"
+                page+="<details><summary>Bukti dan perbedaan pendapat</summary>"
+                page+="<p>Aturan: "+escape(result["chief"]["reason"])+"</p>"
+                for label,keys in (("Naik",result["bullish"]),("Turun",result["bearish"])):
+                    page+="<p>"+label+" · "+escape(", ".join(keys) or "Belum ada bukti")+"</p>"
+                for role,answer in result.get("answers",{}).items():
+                    page+="<p><b>"+escape(role+" · "+answer["view"])+"</b> "+escape(answer["reason"])+"</p>"
+                page+="<pre>"+escape(json.dumps(result["facts"],indent=2))+"</pre></details>"
             page+="</article>"
         if not report[k]:
             page+="<p>Belum ada data.</p>"
@@ -222,6 +252,7 @@ def due(db,kind,last,now,active):
 
 def main():
     cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--local-model",help="Optional local Ollama model for six news reviews")
     cli.add_argument("--watch",action="store_true")
     cli.add_argument("--offline",action="store_true")
     cli.add_argument("--file",type=Path)
@@ -233,7 +264,8 @@ def main():
     root=ROOT/"monitor"
     root.mkdir(parents=True,exist_ok=True)
     jobs={}
-    with closing(sqlite3.connect(root/"monitor.sqlite3",timeout=10)) as db, ThreadPoolExecutor(max_workers=4) as pool, closing(sqlite3.connect(ROOT/"news.sqlite3",timeout=10)) as observer:
+    reviews={}
+    with ThreadPoolExecutor(max_workers=1) as inference, closing(sqlite3.connect(root/"monitor.sqlite3",timeout=10)) as db, ThreadPoolExecutor(max_workers=4) as pool, closing(sqlite3.connect(ROOT/"news.sqlite3",timeout=10)) as observer:
         setup(db)
         while True:
             now=int(time.time())
@@ -260,7 +292,12 @@ def main():
                         with db:
                             capture(db,kind,job,int(time.time()))
                         del jobs[kind]
-            write(root,summary(db,int(time.time()),upcoming,health+(" · OFFLINE" if args.offline else "")))
+            current=int(time.time())
+            output=summary(db,current,upcoming,health+(" · OFFLINE" if args.offline else ""))
+            with db:
+                panel.attach(db,output,current,args.local_model,inference,reviews,wait=not args.watch)
+                record_panel(db,output,int(time.time()))
+            write(root,output)
             if not args.watch:
                 print(root/"monitor.html")
                 return

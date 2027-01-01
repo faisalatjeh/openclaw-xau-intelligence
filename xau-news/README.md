@@ -1,4 +1,37 @@
-# XAU News · 0.6.0
+# XAU News · 0.7.0
+
+## Panel enam analis
+
+Panel hanya melakukan riset. Tidak ada hubungan dengan pengiriman order, kredensial akun, layanan model berbayar atau API key. Untuk memperbarui, hentikan proses sebelumnya, pindahkan folder skill lama ke luar direktori skills, jalankan `python install_news.py` dari paket xau-news baru, lalu mulai sesi OpenClaw baru. Eksportir NewsWire.mq5 versi 0.6 masih sesuai. Jurnal lama tetap berada di direktori pengguna.
+
+Tanpa --local-model, monitor menjalankan aturan Python. Panel menampilkan bukti ekonomi, perkiraan, histori, alasan naik, alasan turun dan kesimpulan. Tidak ada panggilan model dalam mode ATURAN.
+
+Untuk mode AI_LOKAL, gunakan Ollama lokal dengan model yang sudah tersedia dan mendukung keluaran JSON terstruktur. Atur OLLAMA_NO_CLOUD=1 pada proses server Ollama dan mulai ulang server. Periksa bahwa model memang lokal. Jangan gunakan alias penyedia jarak jauh. Ganti nama model dan lokasi kalender dalam contoh berikut.
+
+```powershell
+Set-Location "$HOME\.openclaw\skills\xau-news"
+python monitor.py --file "C:\LOKASI_TERMINAL\MQL5\Files\XauNews.txt" --local-model "NAMA_MODEL_LOKAL" --watch
+```
+
+Bila news.py --watch sudah aktif, hilangkan --file beserta lokasinya. Tambahkan --offline untuk menghentikan permintaan web ke situs berita. Opsi ini tetap mengizinkan Ollama lokal saat --local-model dipilih. Lihat [panduan lokal Ollama](https://docs.ollama.com/faq) dan [keluaran terstruktur](https://docs.ollama.com/api/generate).
+
+Buka `$HOME\.xau-news\monitor\monitor.html` lalu pilih **Bukti dan perbedaan pendapat** pada rilis yang diinginkan. Di JSON harian periksa upcoming atau released, lalu panel.verdict, panel.mode dan panel.status. bias adalah hasil modul berita dasar. chief.verdict adalah kesimpulan aturan sebelum tinjauan model. answers.chief adalah pendapat model yang masih perlu melewati validasi. Gunakan panel.verdict untuk kesimpulan akhir riset.
+
+| Peran | Tugas |
+|---|---|
+| economic | Menelaah kejutan rilis, kebijakan dan perbedaan angka sumber |
+| forecast | Menilai dasar prediksi serta data yang belum tersedia |
+| historical | Menilai jumlah contoh dan kecenderungan masa lalu pada horizon terkait |
+| bullish | Menguji bukti yang mendukung kenaikan emas |
+| bearish | Menguji bukti yang mendukung penurunan emas |
+| chief | Membaca lima penilaian dan merangkum bukti yang bertentangan |
+
+AI_LOKAL memakai enam permintaan terpisah ke satu model di 127.0.0.1:11434. Lima analis pertama tidak melihat jawaban satu sama lain. Kesamaan jawaban bukan ukuran independensi. Panel memeriksa format respons dan rujukan kelompok data, bukan kebenaran setiap kalimat. Baca alasan model bersama angka asli. Tanggapan tidak dijalankan sebagai instruksi.
+
+- Penilaian model dilakukan dari 60 menit sebelum hingga 15 menit setelah jadwal. Saat --watch aktif, satu kelompok inferensi diproses di latar agar pengumpulan data tetap berjalan. Bukti yang berubah atau pergantian fase memerlukan penilaian baru. Hasil yang cocok persis disimpan di SQLite. Percobaan gagal dapat diulang setelah 120 detik. Target batas waktu total 40 detik, dengan batas 20 detik per operasi HTTP. Kecepatan bergantung pada perangkat. Tanpa jawaban lengkap, keluaran mode AI adalah TUNGGU. Tidak ada pengalihan ke layanan cloud.
+- Sebelum rilis, arah utama hanya dari hipotesis NFP yang lolos evaluasi atau perkiraan CPI eksperimental. PCE dan FOMC menunggu bukti. Setelah rilis, panel mengutamakan hasil angka aktual atau konteks kebijakan. Tanpa konfirmasi resmi, penilaian bisa berbasis MT5 saja. Periksa source_status. Bila sumber bertentangan, waktu tidak valid, tick kedaluwarsa atau beberapa kelompok rilis bersamaan, hasil ditahan.
+- Histori memakai horizon lima menit sebelum reaksi tersedia, lalu horizon reaksi terakhir. Minimal 30 contoh sesuai metode di bawah. Histori atau harga saja tidak menghasilkan arah. Bukti berlawanan menghasilkan CAMPURAN. Arah tunggal hanya dipertahankan jika aturan, chief dan analis utama sesuai fase sepakat. Tidak ada pemungutan suara mayoritas. TUNGGU dan CAMPURAN dari aturan tidak dapat dinaikkan menjadi arah oleh model.
+- Evaluasi mencatat arah pertama yang memenuhi syarat dengan awalan PANEL_ATURAN atau PANEL_AI_LOKAL. PRA_5M dan PASCA_60D memakai jendela v0.6. Jika penilaian belum selesai ketika jendela berakhir, tidak ada skor. Statistik menggabungkan model dalam mode yang sama. Bandingkan hanya peristiwa dan horizon yang sama. Hasil sesudah rilis tidak mengukur kemampuan peramalan sebelum rilis.
 
 ## Pemantauan berita dan laporan harian
 
