@@ -8,6 +8,7 @@ from contextlib import closing
 from pathlib import Path
 
 import broker
+import reviewers
 import council
 import intelligence
 import macro
@@ -152,7 +153,15 @@ def cycle(args,path):
         if not api.initialize():
             raise RuntimeError("MT5 unavailable")
         try:
-            result=broker.inspect(api,args.mt5,args.expect,overlay,context=ctx,inbox=inbox)
+            if args.reviewer:
+                result=broker.inspect(api,args.mt5,args.expect,overlay,context=ctx)
+                def refresh(fresh,first,second):
+                    return broker.inspect(api,args.mt5,args.expect,macro.load(args.macro),
+                                          first,second,context=fresh)
+                result=reviewers.run(path,args.reviewer,ctx,result,refresh,
+                                     lambda:update(path,"status")["stopped"])
+            else:
+                result=broker.inspect(api,args.mt5,args.expect,overlay,context=ctx,inbox=inbox)
         finally:
             api.shutdown()
     return update(path,"tick",ctx,result,overlay)
@@ -167,9 +176,10 @@ def main():
         mode.add_argument("--"+key,action="store_const",dest="action",const=key)
     cli.add_argument("--expect",choices=["demo","real"])
     cli.add_argument("--macro")
+    cli.add_argument("--reviewer",help="OpenClaw agent ID for isolated paper reviews")
     cli.add_argument("--watch",action="store_true")
     args=cli.parse_args()
-    if args.mt5 and not (args.expect and args.macro) or args.watch and not args.mt5:
+    if args.mt5 and not (args.expect and args.macro) or (args.watch or args.reviewer) and not args.mt5:
         cli.error("--mt5 requires --expect and --macro. Only MT5 supports --watch")
     path=DEFAULT.parent/"example"/DEFAULT.name if args.example else DEFAULT
     if args.action:

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from orchestrator import update,cycle
 from test_management import idea
 from xau import Candle
+from forward import summary
 
 
 class SupervisorTests(unittest.TestCase):
@@ -37,6 +38,8 @@ class SupervisorTests(unittest.TestCase):
         self.assertEqual(self.tick(420)["position"]["fill"],100)
         self.assertEqual(self.tick(480,high=105)["last_events"][0][1],"TP")
         self.assertIsNone(update(self.path,"status")["position"])
+        self.assertEqual(summary(self.path)[0]["n"],1)
+        self.assertEqual(summary(self.path)[0]["wins"],1)
 
     def test_gap_and_account(self):
         original=self.tick(300)

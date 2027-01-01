@@ -1,6 +1,33 @@
-# OpenClaw XAU Intelligence · 0.9.0
+# OpenClaw XAU Intelligence · 1.0.0
 
 Eksperimen mandiri XAUUSD reguler. Python 3.9+. Analisis sesi memerlukan basis zona waktu IANA. Tidak ada koneksi broker dalam xau.py. Tidak mengirim order. Angka bawaan dipilih untuk eksperimen dan belum dioptimalkan.
+
+## Instalasi Windows dan penilaian otomatis v1.0.0
+
+Gunakan Windows x64, Python x64 yang mendukung paket MetaTrader5, OpenClaw CLI yang sudah dikonfigurasi dan salinan repositori tepercaya. Dari folder hasil ekstraksi GitHub jalankan satu perintah PowerShell berikut.
+
+```powershell
+python .\install.py
+```
+
+Pemasang memeriksa opsi CLI, menyiapkan lingkungan Python terpisah, menginstal MetaTrader5 dan tzdata dari indeks pip aktif, menjalankan tes, lalu menyalin paket ke profil standar OpenClaw. Jika folder tujuan sudah ada, pindahkan versi sebelumnya ke luar folder skills terlebih dahulu. Konfigurasi agen, login MT5, kalender dan pemantauan tidak diubah. Gunakan sesi OpenClaw baru. Untuk profil kustom periksa lokasi dan izin pemuatan skill.
+
+Gunakan agen penilai khusus yang sudah dikonfigurasi tanpa alat, akses berkas, terminal, memori pribadi atau pengiriman pesan. Ganti xau-review dengan ID agen itu. Skrip tidak membuat agen atau memeriksa pembatasan alatnya. Siapkan berkas makro aktual menurut format di bawah. Jalankan di akun Windows yang sama dengan MT5.
+
+```powershell
+$py = "$HOME\.openclaw-xau-intelligence\venv\Scripts\python.exe"
+Set-Location "$HOME\.openclaw\skills\openclaw-xau-intelligence"
+& $py .\broker.py --expect demo --symbol XAUUSD
+& $py .\orchestrator.py --mt5 XAUUSD --expect demo --macro "$HOME\macro.json" --reviewer xau-review --watch
+```
+
+Sesuaikan nama simbol dan jenis akun aktif. Kata real hanya mengizinkan pengamatan. Tanpa --reviewer, proses memakai berkas manual v0.9. Dengan --reviewer, proses mengabaikan inbox dan menjalankan delapan sesi terpisah dengan satu ID agen per putaran. Ini tidak menjamin independensi model. Brief harga, makro dan tanggapan terkait diteruskan ke model yang dikonfigurasi. Biaya hingga 16 panggilan per kandidat, paling banyak satu percobaan per interval lima menit di jurnal yang sama. Batas ini berlaku juga setelah kegagalan atau restart.
+
+Tahap kedua hanya berjalan setelah delapan PASS. Waktu penilaian berakhir tiga detik sebelum pergantian menit. Mesin memeriksa ulang data dan akun sebelum menerima hasil. Batas paralel atau latensi dapat membuat seluruh peluang tertahan. Respons CLI harus berupa JSON dengan satu payload teks di result.payloads atau payloads. Kegagalan menahan kandidat. Perintah stop mencegah penerimaan selama penghentian, panggilan yang sudah terkirim dapat tetap dikenai biaya.
+
+Untuk evaluasi forward gunakan `& $py .\forward.py`. Laporan menghitung posisi simulasi tertutup saja, jumlah menang, total, rata-rata dan drawdown hasil tertutup dalam R. Hasil digabung menurut jenis akun, simbol dan profil, termasuk beberapa login sejenis dan putaran manual. Daftar kosong berarti belum ada sampel. Laporan ini tidak mengukur laba akun atau membuktikan keunggulan AI.
+
+Dokumentasi resmi [CLI OpenClaw](https://docs.openclaw.ai/cli/agent) dan [lokasi skill](https://docs.openclaw.ai/tools/skills).
 
 ## Simulasi otomatis v0.9.0
 
@@ -21,7 +48,7 @@ python orchestrator.py --resume
 
 Dashboard lokal memuat ulang setiap 10 detik. Cek updated_utc karena layar tetap menampilkan snapshot terakhir setelah proses keluar. Status menyatakan pemeriksaan kandidat terbaru. position menyatakan posisi simulasi terpisah. HOLD dapat muncul selama posisi masih dipantau. --stop menetapkan penghentian persisten, membatalkan rencana tertunda dan membekukan posisi simulasi yang sudah terisi. Tunggu proses keluar sebelum --resume, lalu ulangi perintah --watch. Ctrl+C hanya mengakhiri proses. Tidak ada perintah yang menutup posisi broker.
 
-Setiap siklus menilai candle tertutup M1, M5, M15, H1, H4 dan D1. Pemilihan adaptif membandingkan scalp, intraday dan swing menurut aturan decision.py. Hanya pada menit kelipatan lima UTC tersedia kesempatan membuka satu rencana simulasi. Ada delapan penilai eksternal dan empat fungsi berbasis aturan untuk data pasar, keputusan dewan, pemeriksaan broker dan pengelolaan posisi. OpenClaw perlu menjalankan penilai secara terpisah sesuai SKILL.md. Tidak ada pemanggilan model otomatis dari Python. Dua putaran harus selesai pada menit yang sama. Jika terlalu lambat, hasil tetap HOLD.
+Setiap siklus menilai candle tertutup M1, M5, M15, H1, H4 dan D1. Pemilihan adaptif membandingkan scalp, intraday dan swing menurut aturan decision.py. Hanya pada menit kelipatan lima UTC tersedia kesempatan membuka satu rencana simulasi. Ada delapan penilai eksternal dan empat fungsi berbasis aturan untuk data pasar, keputusan dewan, pemeriksaan broker dan pengelolaan posisi. OpenClaw perlu menjalankan penilai secara terpisah sesuai SKILL.md. Mode manual ini tidak memanggil model otomatis. Dua putaran harus selesai pada menit yang sama. Jika terlalu lambat, hasil tetap HOLD.
 
 Rencana baru mulai berlaku pada pembukaan menit berikutnya dengan durasi awal dipertahankan. Harga isi dihitung setelah candle itu tutup. Rencana diperiksa ulang sebelum pengisian. Pengelolaan combined memakai biaya 0,10 per ons dan melaporkan hasil dalam R. Estimasi lot broker mengikuti perhitungan risiko v0.8, terpisah dari hasil simulasi. Tidak ada klaim profitabilitas.
 
