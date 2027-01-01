@@ -1,4 +1,43 @@
-# XAU News · 0.5.0
+# XAU News · 0.6.0
+
+## Pemantauan berita dan laporan harian
+
+Riset lokal untuk NFP, CPI, PCE, keputusan FOMC dan konferensi pers. Tidak ada transaksi, kunci API, langganan atau pengiriman pesan. Angka kalender tetap berasal dari MT5. Situs pemerintah digunakan untuk pemeriksaan terpisah. Perbandingan ini tidak mengubah angka yang sebelumnya tersimpan.
+
+### Memulai di Windows
+
+Untuk memperbarui, hentikan proses lama dan pindahkan folder skill lama ke luar direktori skills. Jurnal pada direktori pengguna tetap dipertahankan. Jalankan `python install_news.py` dari salinan folder xau-news di GitHub. Jalankan NewsWire.mq5 pada chart XAUUSD MT5 sesuai petunjuk instalasi di bawah. Eksportir v0.5 tidak perlu diubah.
+
+Gunakan PowerShell dari folder instalasi. Ganti lokasi file dengan direktori data terminal aktif.
+
+```powershell
+Set-Location "$HOME\.openclaw\skills\xau-news"
+python monitor.py --file "C:\LOKASI_TERMINAL\MQL5\Files\XauNews.txt" --watch
+```
+
+Perintah ini menjalankan pembaca kalender dan pemantau dalam satu proses. Jangan menjalankan news.py --watch kedua untuk profil yang sama. Jika pengawas news.py sudah berjalan, jalankan monitor.py --watch tanpa --file agar hanya membaca latest.json. Opsi --fed-context dan --inflation-context pada monitor.py memerlukan --file. Gunakan --offline untuk menonaktifkan akses web atau hapus --watch untuk satu siklus. Ctrl+C menghentikan proses. Tidak ada autostart atau layanan latar setelah keluar.
+
+Buka dashboard dari PowerShell kedua.
+
+```powershell
+Start-Process "$HOME\.xau-news\monitor\monitor.html"
+```
+
+- Dashboard lokal memuat ulang tiap 15 detik. Selalu periksa waktu UTC di atas. File lama tetap terlihat jika proses berhenti. Kalender yang berumur lebih dari 45 detik tidak dipakai untuk peringatan baru.
+- Laporan harian ~/.xau-news/monitor/YYYY-MM-DD.json diperbarui selama program berjalan. Hari berganti pada 00.00 UTC. upcoming memuat jadwal terdeteksi dalam jendela eksportir, released memuat peristiwa yang telah mencapai waktu jadwal, termasuk bila actual belum tersedia. alerts adalah catatan peringatan hari itu. monitor.sqlite3 menyimpan riwayat lokal lintas restart.
+- Pemeriksaan kalender sekitar tiap lima detik. Jendela peringatan dimulai pada H-24 jam, H-60 menit, H-15 menit, H-5 menit dan waktu rilis, masing-masing selama 60 detik. Peringatan muncul sekali per simbol, waktu, kelompok dan tahap melalui terminal serta dashboard. Bunyi bergantung pada pengaturan terminal. JADWAL_RILIS bukan konfirmasi actual. Jendela yang terlewat tidak diputar ulang. Jika jadwal berpindah, waktu baru dianggap peristiwa berbeda.
+
+### Sumber publik
+
+Pemantau membaca [NFP BLS](https://www.bls.gov/news.release/empsit.nr0.htm), [CPI BLS](https://www.bls.gov/news.release/cpi.nr0.htm), [rilis BEA](https://www.bea.gov/news/current-releases) untuk PCE bulanan, serta dua pernyataan terakhir dari [kalender Fed](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm). Hanya alamat HTTPS resmi yang ditentukan program. Tidak ada data akun, harga atau berkas pengguna yang dikirim. Tanpa --offline, pemeriksaan umumnya setiap 30 menit per sumber dan setiap dua menit mulai dua menit sebelum hingga 30 menit setelah jadwal terkait. Jika proses sedang berjalan, pemantauan web dilakukan di utas terpisah. Halaman bisa terlambat, diblokir atau berubah format.
+
+Cek official untuk kesehatan tiap sumber, waktu pemeriksaan, dokumen terakhir dan error. Jika error terisi, dokumen terakhir adalah salinan sebelumnya. Waktu known menunjukkan saat program mencatat hasil, bukan waktu pertama penerbit mengunggahnya. Pencocokan pada released memerlukan jenis dan tanggal yang sama, serta dokumen tercatat sesudah jadwal. changes menghitung perubahan data hasil ekstraksi yang teramati. BELUM_COCOK tidak berarti rilis dibatalkan. PERIKSA_ANGKA_DAN_SATUAN perlu diperiksa manual. NFP memakai ribuan pekerjaan, CPI dan PCE memakai persentase bulanan. Bila format tidak dikenali, pemantau tidak mengisi angka pengganti.
+
+Untuk Fed, language membandingkan penanda frasa pada dua pernyataan resmi. Program tidak mengunduh transkrip tanya jawab atau dot plot baru secara otomatis. Gunakan konteks v0.5 untuk menganalisis keduanya. PCE memuat skenario dan penilaian setelah rilis, tanpa model prediksi angka PCE tersendiri.
+
+### Evaluasi arah
+
+PRA_5M hanya mencatat hipotesis NFP dan CPI yang telah tersedia menjelang batas lima menit. PASCA_60D mencatat penilaian arah pertama dalam 60 detik pertama sesudah jadwal, termasuk PCE dan FOMC bila ada arah yang valid. Keduanya disimpan terpisah dan tidak ditimpa. assessments mencatat hasil tiap peristiwa. all_time mengelompokkan jumlah pengamatan, searah, berlawanan dan datar per simbol, kelompok, fase dan horizon 60, 300, 900 detik. Tanpa arah atau harga yang memenuhi syarat, tidak ada skor. Sampel datar masuk penyebut. Acuan harga selalu dari sebelum rilis. PASCA_60D mengukur kecocokan reaksi dan dapat mencakup pergerakan yang sudah berlangsung saat penilaian dibuat. Ini bukan akurasi prarilis, simulasi entry atau hasil profit.
 
 ## FOMC, dot plot dan konferensi pers
 
