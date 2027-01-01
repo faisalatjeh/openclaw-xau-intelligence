@@ -1,4 +1,25 @@
-# XAU News · 0.2.0
+# XAU News · 0.3.0
+
+## Arsip NFP dan reaksi XAUUSD
+
+Setelah instalasi, jalankan dari folder skill. Dua perintah pertama memakai data bawaan tanpa jaringan. Dua perintah terakhir merupakan pilihan sumber harga terpisah.
+
+```powershell
+Set-Location "$HOME\.openclaw\skills\xau-news"
+python history.py
+python history.py --details
+python history.py --ticks "C:\Data\ticks.csv" --symbol XAUUSD --details
+python history.py --mt5 --symbol XAUUSD --details
+```
+
+- nfp.tsv berisi 36 perubahan bulanan total pekerjaan nonpertanian AS, disesuaikan musiman, dalam ribuan pekerjaan. Periode acuan Januari 2022 sampai Desember 2024 dirilis antara 4 Februari 2022 dan 10 Januari 2025. Angka berasal dari kolom 1st pada [tabel revisi CES](https://www.bls.gov/web/empsit/cesnaicsrev.htm), dicocokkan dengan [arsip rilis BLS](https://www.bls.gov/bls/news-release/empsit.htm). Tautan asli tersedia per baris. Waktu rilis terjadwal 08.30 New York dikonversi ke UTC dengan memperhitungkan DST. Ini bukan waktu tick pertama sesudah berita.
+- previews.tsv berisi enam perkiraan dari artikel prarilis InvestingLive dan FXStreet dengan tautan masing-masing. Hanya tanggal publikasi sehari sebelumnya yang dipakai, tanpa mengasumsikan jam atau konsensus terakhir. Sumber berbeda dan sampel tidak acak. Tidak ada pengisian perkiraan untuk 30 baris lain. Data ini tidak dimasukkan ke jurnal live atau dijadikan input palsu untuk model lima indikator v0.2.
+- previous_three memakai median tiga rilis awal sebelumnya. walk_forward membandingkannya dengan regresi linear AR(1) yang mempelajari perubahan bulanan dari rilis awal sebelumnya. Regresi dilatih ulang pada setiap langkah dengan minimal 12 bulan awal. Pada 24 rilis yang sama MAE model 93,915 ribu pekerjaan dan median 75,833 ribu. Model AR(1) belum mengungguli median. paired membandingkan enam perkiraan publik dengan median di enam periode yang sama. MAE masing-masing 74,833 dan 87,167 ribu. Angka lebih kecil berarti kesalahan absolut lebih kecil. Jangan membandingkan langsung skor dari kelompok berbeda.
+- Format CSV tick berurutan adalah `symbol,time_msc,bid,ask`. Gunakan waktu Unix UTC milidetik, titik desimal dan simbol yang sama persis. --mt5 menggunakan paket MetaTrader5 di Windows dan membaca riwayat dari terminal yang dipilih otomatis. Periksa terminal aktif. Sesuaikan nama simbol. Tidak ada pemanggilan transaksi. Ketersediaan riwayat tergantung broker. Dokumentasi [copy_ticks_range](https://www.mql5.com/en/docs/python_metatrader5/mt5copyticksrange_py).
+- Harga dasar memakai tick valid terakhir pada interval 30 detik sebelum jadwal, tanpa tick pada waktu rilis. Pengukuran memakai midpoint pertama pada 60, 300 dan 900 detik, dengan toleransi sampai 15 detik sesudahnya. Perubahan yang tidak melebihi spread terbesar kedua titik dianggap datar. Data hilang tidak diinterpolasi. coverage menyatakan kelengkapan. NO_PRICE_SOURCE berarti belum ada harga, bukan pergerakan nol.
+- conditional_alignment_seconds menguji kecocokan arah terhadap hipotesis NFP setelah actual diketahui. Kejutan positif diasumsikan menekan emas dan kejutan negatif mendukung emas. Tidak ada penghitungan bila forecast hilang atau sama dengan actual. Angka n adalah jumlah sampel harga yang tersedia per horizon, aligned adalah jumlah yang searah, flat adalah bagian yang datar. Rilis bersamaan, misalnya pengangguran dan upah, dapat mengubah hasil. Ini bukan akurasi prediksi prarilis atau keuntungan transaksi.
+
+Untuk memperbarui instalasi lama, ikuti petunjuk di bawah. Perubahan v0.3 hanya menambah alat historis dan tidak memerlukan perubahan skrip MT5 dari v0.2.
 
 ## Perkiraan NFP sebelum rilis
 

@@ -11,12 +11,13 @@ def main():
     target=Path.home()/".openclaw"/"skills"/"xau-news"
     if target.exists():
         raise SystemExit("Existing xau-news preserved")
-    subprocess.run([sys.executable,"-m","unittest","test_news","test_labor"],cwd=source,check=True)
+    subprocess.run([sys.executable,"-m","unittest","test_news","test_labor","test_history"],cwd=source,check=True)
     target.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
         folder=Path(tmp)/target.name
         folder.mkdir()
-        for name in ("SKILL.md","README.md","news.py","labor.py","NewsWire.mq5"):
+        for name in ("SKILL.md","README.md","news.py","labor.py","NewsWire.mq5",
+                     "history.py","nfp.tsv","previews.tsv"):
             shutil.copy2(source/name,folder)
         folder.rename(target)
     print(target)
