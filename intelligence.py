@@ -211,12 +211,19 @@ if __name__=="__main__":
     news.add_argument("--example-macro",action="store_true",help="Synthetic releases and quotes with --example")
     cli.add_argument("--asof",type=int)
     actions=cli.add_mutually_exclusive_group()
+    actions.add_argument("--council",action="store_true",help="Prepare or verify a two-round OpenClaw review")
+    cli.add_argument("--reviews",type=Path)
+    cli.add_argument("--challenges",type=Path)
     actions.add_argument("--decision",action="store_true")
     actions.add_argument("--manage",action="store_true",help="Compare matched exits and a separate adaptive book")
     actions.add_argument("--compare",action="store_true")
     cli.add_argument("--cost",type=float,default=.10,help="Round trip USD/oz excluding spread")
     a=cli.parse_args()
     try:
+        if (a.reviews or a.challenges) and not a.council:
+            cli.error("Review files require --council")
+        if a.challenges and not a.reviews:
+            cli.error("--challenges requires --reviews")
         if not 0<=a.cost<math.inf:
             cli.error("Invalid round-trip cost")
         if (a.compare or a.manage) and a.mt5:
@@ -240,6 +247,8 @@ if __name__=="__main__":
             finally:
                 api.shutdown()
             source="MT5_"+a.mt5
+            if a.council:
+                stamp-=stamp%60
         from macro import load, sample
         if a.example_macro and not a.example:
             cli.error("--example-macro requires --example")
@@ -256,13 +265,17 @@ if __name__=="__main__":
             output=analyze(data,stamp)
             if overlay:
                 output=overlay.apply(output)
-            if a.decision:
+            if a.decision or a.council:
                 from decision import decide
                 latest=closed(data.get("M1",[]),60,stamp)
                 output["decision"]=decide(output,latest[-1] if latest else None,a.cost)
-        if a.decision or a.compare or a.manage:
+        if a.council or a.decision or a.compare or a.manage:
             output["cost_per_oz"]=a.cost
         output["macro_source"]="SYNTHETIC" if a.example_macro else "USER_FILE" if a.macro else "OFF"
+        if a.council:
+            from council import read_rows, review
+            output["council"]=review(output,source,read_rows(a.reviews) if a.reviews else None,
+                                     read_rows(a.challenges) if a.challenges else None)
         print(json.dumps(dict(source=source,**output),allow_nan=False,indent=2))
     except ZoneInfoNotFoundError:
         cli.error("Install timezone data with python -m pip install tzdata")

@@ -1,6 +1,38 @@
-# OpenClaw XAU Intelligence · 0.5.0
+# OpenClaw XAU Intelligence · 0.6.0
 
 Eksperimen mandiri XAUUSD reguler. Python 3.9+. Analisis sesi memerlukan basis zona waktu IANA. Tidak ada koneksi broker dalam xau.py. Tidak mengirim order. Angka bawaan dipilih untuk eksperimen dan belum dioptimalkan.
+
+## Dewan AI sembilan peran
+
+Contoh permintaan setelah instalasi **“Gunakan openclaw-xau-intelligence untuk latihan dewan dua putaran pada sampel. Tampilkan keberatan tiap peran dan keputusan akhir.”** Tinjauan lengkap dapat menggunakan hingga 16 panggilan penilai ditambah koordinator. Ketersediaan delegasi, izin, biaya dan waktu bergantung pada host OpenClaw. Python hanya menghitung bukti dan memvalidasi jawaban. Tanpa agen, mode RULES_ONLY berakhir WAIT.
+
+```powershell
+python intelligence.py --example --example-macro --council
+python intelligence.py --example --example-macro --council --reviews first.json
+python intelligence.py --example --example-macro --council --reviews first.json --challenges second.json
+```
+
+Gunakan --folder dan --asof sebagai pengganti --example untuk arsip atau --mt5 dengan nama simbol untuk terminal. Ganti --example-macro dengan --macro diikuti berkas aktual. Dewan memerlukan data fundamental yang masih berlaku. Sampel sintetis selalu WAIT. Untuk menguji seluruh alur tanpa batas waktu sesi, gunakan arsip. MT5 memakai cutoff awal menit UTC saat pengambilan. Ulasan harus selesai dalam menit yang sama. Jika waktu atau data berubah, mulai ulang penilaian atau gunakan arsip dan laporkan hasil sebagai historis.
+
+### Putaran independen dan kritik
+
+Gunakan array JSON UTF-8 tanpa BOM hingga 32 KiB per berkas. Delapan peran wajib adalah scalp, intraday, swing, fundamental, bull, bear, risk dan execution. Chief adalah koordinator. Isi round_id pertama dengan council.snapshot. Contoh satu elemen awal
+
+```json
+{"role":"bull","round_id":"ID_SNAPSHOT","vote":"UNCERTAIN","evidence":"Penutupan M5 belum melewati penghalang terdekat."}
+```
+
+Gunakan PASS untuk mendukung peninjauan simulasi, UNCERTAIN untuk bukti kurang atau VETO untuk keberatan material. Masing-masing bukti wajib berisi 1–600 karakter. Pasangan kritik timbal balik adalah scalp dengan swing, intraday dengan fundamental, bull dengan bear, risk dengan execution. Setelah hasil pertama lengkap, gunakan council.challenge_id sebagai round_id kedua. Contoh satu elemen kritik
+
+```json
+{"role":"bear","peer":"bull","round_id":"ID_KRITIK","vote":"VETO","evidence":"Argumen kenaikan belum memperhitungkan penolakan harga di H1."}
+```
+
+Perubahan input, biaya, atau bukti awal mengubah ID yang relevan. ID mengikat versi data tetapi tidak membuktikan siapa yang menulis jawaban atau independensi model. Format salah atau ID tidak cocok menghentikan perintah. Perlakukan kesalahan sebagai WAIT.
+
+### Membaca hasil
+
+Utamakan council.chief, bukan decision.side atau proposed yang hanya merupakan kandidat aturan. Satu VETO, UNCERTAIN atau jawaban hilang pada salah satu putaran menahan hasil. Bahkan 16 PASS tidak menghapus hambatan teknikal, berita, ketidakcocokan arah atau level yang gagal validasi. Jika lolos, PAPER_REVIEW_ONLY menyertakan arah, profil, jenis, price, sl, tp, net_rr, expires dan aturan pembatalan. Pemeriksaan ulang diperlukan saat data atau kondisi berubah. Tidak ada pemantauan otomatis. Akun, margin, ukuran lot dan eksposur riil tidak dievaluasi. Backtest --compare dan --manage tidak mengukur performa dewan.
 
 ## Filter fundamental dan berita
 
