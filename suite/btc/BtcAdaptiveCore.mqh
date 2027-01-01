@@ -89,6 +89,11 @@ void OnTick()
    bool busy=occupied(tick.time);
    datetime bar=iTime(_Symbol,PERIOD_M5,0);
    if(bar<=evaluated) return;
+#ifdef BTC_COUNCIL_DEMO
+   if(busy || tick.time>=bar+60) { evaluated=bar; return; }
+   int consensus=CouncilSide(bar,tick.bid);
+   if(consensus==0) return;
+#endif
    evaluated=bar;
    if(busy || tick.time<bar || tick.time>=bar+60 || !entry_count_ok(tick.time)) return;
    MqlRates rates[];
@@ -116,6 +121,9 @@ void OnTick()
       }
       int dir=ref>top?1:(ref<bottom?-1:0);
       if(!dir || path<=0 || MathAbs(ref-rates[lengths[j]].close)/path<gates[j]) continue;
+#ifdef BTC_COUNCIL_DEMO
+      if(dir!=consensus) { Print("Council veto: breakout disagreement"); return; }
+#endif
       double unit=SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_SIZE);
       double step=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP);
       double minimum=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MIN);
@@ -143,6 +151,10 @@ void OnTick()
       if(volume<minimum || !OrderCalcMargin(action,_Symbol,volume,price,margin) ||
          margin<=0 || margin>AccountInfoDouble(ACCOUNT_MARGIN_FREE)*0.2) return;
       if(!permitted() || occupied(tick.time) || TimeCurrent()>=bar+60) return;
+#ifdef BTC_COUNCIL_DEMO
+      if(CouncilSide(bar,tick.bid)!=dir || TimeGMT()-tick.time>5 || TimeGMT()<tick.time) return;
+      if(!MathIsValidNumber(budget) || budget<=0 || !MathIsValidNumber(margin)) return;
+#endif
       string tag="btc_"+IntegerToString(holds[j]);
       bool ok=trader.PositionOpen(_Symbol,action,volume,price,sl,tp,tag);
       Print("BTC request ",ok," code ",trader.ResultRetcode()," ",trader.ResultRetcodeDescription(),

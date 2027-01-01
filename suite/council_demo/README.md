@@ -1,0 +1,12 @@
+# BTCUSD Council Demo
+
+This optional Windows add-on uses the existing Intelligence Core venv, NewsWire on XAUUSD, an Exness demo hedging account with UTC bars and the local Windows DPAPI credential for Ollama Cloud. It uses two separate calls to the same model directly. It does not consume free-form Market Review text, the dashboard paper council or XAU trade signals. No OpenClaw tool permissions are necessary.
+
+1. Run `pwsh -NoProfile -File .\Review.ps1` in this directory for shadow review. Ctrl+C stops it. Use -Once for a diagnostic. The loop checks the next M5 bar, once per bar. Closing MT5 requires restarting NewsWire. Existing Market Review is separate and uses additional quota.
+2. Compile BtcCouncilDemo.mq5 with the matching BtcAdaptiveCore.mqh from ../btc in a new MQL5/Experts/CouncilDemo directory. Never replace the active EA's files. Do not use the live calendar bridge for historical strategy testing.
+3. Manual demo cutover only. Check positions and pending orders first. Do not interrupt the old EA's timed management of open trades. Once flat, remove the old BTC EA before adding the new one to a single BTCUSD M5 chart. Keep the same magic. Stop shadow review before starting Review.ps1 with -PublishDemo. This writes a short-lived vote into the terminal's MQL5/Files folder. Treat the folder as trusted local storage. The account owner must enable AllowDemo and MT5 permissions. Verify Experts and Journal. The dashboard cannot confirm EA execution.
+4. To block future votes stop the publisher. A current vote may remain valid for up to 10 seconds. Disabling trading stops automated exits too. Stopping software does not close positions. Never run two BTC EAs concurrently.
+
+The only cloud data is 24 closed M5 OHLC rows, bid, spread, UTC and up to 12 scheduled USD high-impact events from NewsWire. Local account identifiers stay in the local vote file. Missing forward coverage, malformed input, news from 16 minutes before through 15 minutes after release, disagreement and stale data block new entries. A feed can miss events. Two reviewers can make correlated errors.
+
+The EA keeps the original breakout and exit logic. It requires direction agreement, same account and bar, price within 0.1%, fixed 0.06 lot, SL/TP, risk to SL within 0.10% equity by default, margin within 20% free margin, and fewer than six entries per server day. No daily loss cap. Costs and slippage can exceed estimates. No performance claim. No real account support.
