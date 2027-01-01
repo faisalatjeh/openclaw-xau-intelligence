@@ -1,6 +1,6 @@
 ---
 name: openclaw-xau-intelligence
-description: Manajemen posisi simulasi, evaluasi BUY, SELL, WAIT dan simulasi strategi XAUUSD M1 sampai D1, sesi, BOS, CHoCH, sweep dan FVG. Bandingkan simulasi XAUUSD M5 untuk scalping, intraday, swing dan alokasi adaptif pada periode terpisah.
+description: Filter kalender ekonomi, DXY dan yield Treasury 10 tahun, manajemen posisi simulasi, evaluasi BUY, SELL, WAIT dan simulasi strategi XAUUSD M1 sampai D1, sesi, BOS, CHoCH, sweep dan FVG. Bandingkan simulasi XAUUSD M5 untuk scalping, intraday, swing dan alokasi adaptif pada periode terpisah.
 user-invocable: true
 ---
 
@@ -29,3 +29,8 @@ Untuk membandingkan strategi dengan data enam timeframe gunakan --compare dengan
 Gunakan intelligence.py --manage dengan --example atau --folder dan --asof dari arsip enam timeframe. Sesuaikan --cost jika diberikan. Jangan gunakan --mt5 langsung untuk --manage.
 Laporkan sumber, biaya, status dan flags terlebih dahulu. Bandingkan fixed dengan tujuh alternatif pada pasangan yang sama di early dan later. Cantumkan matched, excluded, net, closed_dd, partials dan extensions. Bila HOLD atau sampel terlalu kecil, jangan nyatakan metode pemenang.
 Laporkan portfolio_usd terpisah dalam USD virtual, termasuk peak_slots, peak_reserved, events dan incomplete. Jelaskan bahwa perubahan SL, TP dan posisi hanya disimulasikan. Jangan menerapkan hasil ke akun.
+
+## Filter berita dan fundamental
+
+Jika diminta analisis fundamental, tambahkan --macro diikuti path literal berkas JSON yang diberikan pengguna ke intelligence.py dengan --decision, --compare atau --manage. Hanya untuk harga --example gunakan --example-macro. Jika berkas tidak tersedia, laporkan bahwa sumber data belum tersedia. Jangan menyamarkan OFF sebagai kalender aman. Jangan mengarang waktu ketersediaan, konsensus atau kuotasi.
+Laporkan macro_source, waktu, event terdekat, fase, perubahan DXY dalam persen dan yield dalam basis poin serta flags bila tersedia. Bias hanya dapat menolak kandidat. Jika ada konflik laporkan alasan WAIT. Untuk perbandingan laporkan cakupan dan hasil sebelum serta sesudah filter dengan cutoff dan biaya yang sama. Jangan mengirim order.

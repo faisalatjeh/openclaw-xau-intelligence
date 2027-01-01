@@ -1,6 +1,7 @@
 """Directional research hypotheses and single-position M1 simulation. No account access."""
 from bisect import bisect_right, bisect_left
 from collections import Counter
+from macro import has_missing
 from statistics import mean
 from intelligence import PERIODS, closed, describe, summarize
 
@@ -81,7 +82,11 @@ def decide(report,bar,cost=.10):
             flags.append("stale_reference")
         for name in PROFILES:
             for d in (1,-1):
-                candidates.append(evaluate(frames,name,d,bar.c,bar.spread,report["asof_utc"],cost))
+                c=evaluate(frames,name,d,bar.c,bar.spread,report["asof_utc"],cost)
+                bias=report.get("macro",{}).get("bias","NEUTRAL")
+                if bias not in ("NEUTRAL",c["side"]):
+                    c["blockers"].append("macro_conflict")
+                candidates.append(c)
     else:
         flags.append("incomplete_frames")
     return dict(execution=False,blockers=flags,candidates=candidates,
@@ -176,7 +181,7 @@ def boundaries(history):
     return begin,split
 
 
-def compare(data,cutoff,cost):
+def compare(data,cutoff,cost,overlay=None):
     history=History(data,cutoff)
     minutes=history.rows["M1"]
     modes=(*PROFILES,"adaptive")
@@ -187,6 +192,7 @@ def compare(data,cutoff,cost):
         active={}
         checks=0
         flags=Counter()
+        missing=0
         for j in range(start,end):
             bar=minutes[j]
             prev=minutes[j-1]
@@ -195,10 +201,17 @@ def compare(data,cutoff,cost):
                     stats[m]["events"]["UNRESOLVED_GAP"]+=1
                 active.clear()
                 continue
+            if overlay:
+                for m,p in list(active.items()):
+                    if overlay.cancel(p,bar.ts):
+                        stats[m]["events"]["MACRO_CANCEL"]+=1
+                        del active[m]
             if bar.ts%300==0:
                 checks+=1
-                r=decide(history.at(bar.ts),prev,cost)
+                market=history.at(bar.ts)
+                r=decide(overlay.apply(market) if overlay else market,prev,cost)
                 flags.update(r["blockers"])
+                missing+=int(has_missing(r["blockers"]))
                 for m in modes:
                     if m in active and "fill" not in active[m]:
                         plan=active[m]
@@ -231,5 +244,5 @@ def compare(data,cutoff,cost):
             for key in ("net_r","drawdown_r"):
                 s[key]=round(s[key],4)
             s["incomplete"]=any(k.startswith("UNRESOLVED") for k in s["events"])
-        results[phase]=dict(checks=checks,flags=flags,modes=stats)
+        results[phase]=dict(checks=checks,flags=flags,modes=stats,macro_missing_checks=missing if overlay else None)
     return dict(start_utc=minutes[begin].ts,split_utc=minutes[split].ts,execution=False,**results)

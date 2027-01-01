@@ -1,5 +1,6 @@
 """Paired M1 exit experiments plus an independent, capped simulation book."""
 from collections import Counter
+from macro import has_missing
 from decision import History, PROFILES, boundaries, decide, process
 
 MODES=("fixed","breakeven","lock","partial","structure","target","reversal","combined")
@@ -119,7 +120,7 @@ def reserve(book,idea,prev,regime,cost):
         return dict(idea,budget=BUDGET,ounces=BUDGET/worst,addition=bool(book))
 
 
-def phase(history,start,end,cost):
+def phase(history,start,end,cost,overlay=None):
     rows=history.rows["M1"]
     variants={}
     resolved={}
@@ -130,6 +131,7 @@ def phase(history,start,end,cost):
     events=Counter()
     peak_slots=peak_budget=0
     checks=0
+    macro_blocks=Counter()
     for j in range(start,end):
         bar,prev=rows[j],rows[j-1]
         if bar.ts!=prev.ts+60:
@@ -145,7 +147,19 @@ def phase(history,start,end,cost):
         if bar.ts%300==0:
             checks+=1
             market=history.at(bar.ts)
+            if overlay:
+                market=overlay.apply(market)
+                macro_blocks.update(market["macro"]["flags"])
             review=decide(market,prev,cost)
+        if overlay:
+            if variants and overlay.cancel(next(iter(variants.values())),bar.ts):
+                exclusions["macro_cancel"]+=1
+                variants.clear()
+                resolved.clear()
+            for name,p in list(book.items()):
+                if overlay.cancel(p,bar.ts):
+                    events["macro_cancel"]+=1
+                    del book[name]
         if variants and cancelled(next(iter(variants.values())),review,bar.ts):
             exclusions["cancel_or_expire"]+=1
             variants.clear()
@@ -211,20 +225,22 @@ def phase(history,start,end,cost):
                           exits=Counter(row[mode][0] for row in pairs),
                           partials=sum(row[mode][2] for row in pairs),
                           extensions=sum(row[mode][3] for row in pairs))
-    return dict(checks=checks,matched=len(pairs),excluded=exclusions,exits_r=scores,
+    return dict(checks=checks,macro_blocks=macro_blocks,matched=len(pairs),excluded=exclusions,exits_r=scores,
                 portfolio_usd=dict(stats(dollars),events=events,peak_slots=peak_slots,
                                    peak_reserved=peak_budget,incomplete=any(
                                        k.startswith("unresolved") for k in events)))
 
 
-def study(data,cutoff,cost):
+def study(data,cutoff,cost,overlay=None):
     history=History(data,cutoff)
     start,split=boundaries(history)
     rows=history.rows["M1"]
-    early=phase(history,start,split,cost)
-    later=phase(history,split,len(rows),cost)
+    early=phase(history,start,split,cost,overlay)
+    later=phase(history,split,len(rows),cost,overlay)
     flags=[]
     for key,report in (("early",early),("later",later)):
+        if has_missing(report["macro_blocks"]):
+            flags.append(key+"_macro_incomplete")
         if report["portfolio_usd"]["incomplete"]:
             flags.append(key+"_incomplete_portfolio")
         if report["matched"]<(30 if key=="early" else 15):

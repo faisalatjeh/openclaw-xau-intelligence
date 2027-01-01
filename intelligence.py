@@ -206,6 +206,9 @@ if __name__=="__main__":
     group.add_argument("--example",action="store_true")
     group.add_argument("--folder",type=Path)
     group.add_argument("--mt5")
+    news=cli.add_mutually_exclusive_group()
+    news.add_argument("--macro",type=Path,help="Local point-in-time JSON")
+    news.add_argument("--example-macro",action="store_true",help="Synthetic releases and quotes with --example")
     cli.add_argument("--asof",type=int)
     actions=cli.add_mutually_exclusive_group()
     actions.add_argument("--decision",action="store_true")
@@ -237,20 +240,29 @@ if __name__=="__main__":
             finally:
                 api.shutdown()
             source="MT5_"+a.mt5
+        from macro import load, sample
+        if a.example_macro and not a.example:
+            cli.error("--example-macro requires --example")
+        if a.macro and a.example:
+            cli.error("Do not mix external data with synthetic prices")
+        overlay=sample(stamp) if a.example_macro else load(a.macro) if a.macro else None
         if a.manage:
             from management import study
-            output=study(data,stamp,a.cost)
+            output=study(data,stamp,a.cost,overlay)
         elif a.compare:
             from decision import compare
-            output=compare(data,stamp,a.cost)
+            output=compare(data,stamp,a.cost,overlay)
         else:
             output=analyze(data,stamp)
+            if overlay:
+                output=overlay.apply(output)
             if a.decision:
                 from decision import decide
                 latest=closed(data.get("M1",[]),60,stamp)
                 output["decision"]=decide(output,latest[-1] if latest else None,a.cost)
         if a.decision or a.compare or a.manage:
             output["cost_per_oz"]=a.cost
+        output["macro_source"]="SYNTHETIC" if a.example_macro else "USER_FILE" if a.macro else "OFF"
         print(json.dumps(dict(source=source,**output),allow_nan=False,indent=2))
     except ZoneInfoNotFoundError:
         cli.error("Install timezone data with python -m pip install tzdata")

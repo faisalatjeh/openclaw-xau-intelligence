@@ -1,6 +1,54 @@
-# OpenClaw XAU Intelligence · 0.4.0
+# OpenClaw XAU Intelligence · 0.5.0
 
 Eksperimen mandiri XAUUSD reguler. Python 3.9+. Analisis sesi memerlukan basis zona waktu IANA. Tidak ada koneksi broker dalam xau.py. Tidak mengirim order. Angka bawaan dipilih untuk eksperimen dan belum dioptimalkan.
+
+## Filter fundamental dan berita
+
+Modul ini bersifat opsional. Tanpa --macro atau --example-macro laporan bertanda OFF dan hanya memakai analisis teknis. Tidak ada unduhan kalender, kuotasi DXY atau yield otomatis. Untuk uji tanpa akun gunakan contoh buatan berikut.
+
+```powershell
+python intelligence.py --example --decision --example-macro
+python intelligence.py --example --compare --example-macro
+python intelligence.py --example --manage --example-macro
+```
+
+Untuk harga dari terminal atau arsip, berikan berkas JSON lokal dari sumber tepercaya. Ganti waktu evaluasi sesuai arsip. Bandingkan dengan perintah identik tanpa --macro untuk mengukur dampak filter.
+
+```powershell
+python intelligence.py --mt5 XAUUSD --decision --macro "$HOME/macro.json"
+python intelligence.py --folder "$HOME/xau-review" --asof 1739577600 --compare --macro "$HOME/macro.json"
+```
+
+### Format input
+
+Contoh minimal berikut fiktif dan hanya menggambarkan satu titik evaluasi. Seluruh waktu adalah detik Unix UTC. Gunakan kalender dan kuotasi yang betul-betul tersedia saat itu.
+
+```json
+{
+  "calendar": [
+    {"known":1739491200,"until":1739664000,"events":[
+      {"type":"CPI","at":1739578200}
+    ]}
+  ],
+  "dxy": [
+    {"observed":1739574000,"known":1739574000,"value":100.0},
+    {"observed":1739577600,"known":1739577600,"value":100.12}
+  ],
+  "us10y": [
+    {"observed":1739574000,"known":1739574000,"value":4.20},
+    {"observed":1739577600,"known":1739577600,"value":4.23}
+  ]
+}
+```
+
+- known adalah saat data tersedia bagi sistem. Urutkan naik secara ketat per seri. observed adalah saat kuotasi diukur dan tidak boleh mundur atau melampaui known. Koreksi nilai terakhir memakai observed yang sama dengan known lebih baru. Riwayat pada titik evaluasi sebelumnya tidak ditulis ulang.
+- Setiap publikasi calendar menggantikan daftar lengkap. until adalah batas cakupan yang benar-benar diperiksa. Sertakan juga berita dari satu jam sebelumnya agar pemeriksaan pascarilis tetap berlaku. Daftar kosong menyatakan periode sudah diperiksa dan tidak ada peristiwa. Modul tidak bisa memverifikasi kelengkapan sumber. Kode yang diterima ialah CPI, NFP, PCE, FOMC, FOMC_PRESS dan USD_HIGH. Catat konferensi pers terpisah.
+- dxy adalah level indeks dolar. us10y adalah yield nominal Treasury AS 10 tahun dalam persen, misalnya 4.20. Gunakan riwayat intraday. Nilai harian tidak memadai. Periksa nilai terbaru dan nilai yang sudah diketahui satu jam sebelumnya. Umur maksimal masing-masing 15 menit. Jika tidak ada data atau cakupan kalender kurang dari 30 menit ke depan, entry tertahan.
+- Ambang uji per jam berupa kenaikan DXY minimal 0,10% dan yield minimal 2 basis poin untuk menolak BUY. Penurunan keduanya dengan besaran tersebut menolak SELL. Pergerakan lain netral. Ini hipotesis penyaring. Tidak ada sinyal yang dibuka oleh data makro sendiri.
+- Tolak entry dari 30 menit sebelum hingga tepat sebelum 15 menit sesudah rilis. Dari menit ke-15 hingga sebelum menit ke-60, periksa ulang M1 dan M5. Tahan jika ada SHOCK, rasio rentang di atas 1,3, rasio spread di atas 0,20 atau frame tidak siap. Ini mengukur kondisi harga di sekitar jadwal, tanpa menyimpulkan berita menyebabkan volatilitas. Tidak membaca angka aktual ataupun konsensus rilis.
+- Pending diperiksa tiap M1 untuk perubahan bias, ketersediaan dan jendela berita. Pemeriksaan teknis ulang mengikuti batas lima menit. Posisi yang sudah terisi tetap mengikuti metode exit. Lihat macro_missing_checks di --compare serta macro_blocks dan flags di --manage. Hasil dengan data tidak lengkap jangan dipakai untuk memilih strategi. Filter hanya berlaku pada intelligence.py.
+
+Rujukan jadwal untuk pemeriksaan manual meliputi [BLS CPI](https://www.bls.gov/schedule/news_release/cpi.htm), [BLS Employment Situation](https://www.bls.gov/schedule/news_release/empsit.htm), [BEA Personal Income and Outlays](https://www.bea.gov/data/personal-consumption-expenditures-price-index) dan [Federal Reserve FOMC](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm). Gunakan jam rilis terverifikasi dan konversi zona waktu sesuai tanggal. Kalender yang diperbarui hari ini tidak membuktikan jadwal historis pada saat keputusan.
 
 ## Manajemen posisi v0.4.0
 
