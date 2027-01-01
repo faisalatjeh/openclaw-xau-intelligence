@@ -1,33 +1,54 @@
-# OpenClaw XAU Intelligence · 1.0.0
+# OpenClaw XAU Intelligence · 1.1.0
 
 Eksperimen mandiri XAUUSD reguler. Python 3.9+. Analisis sesi memerlukan basis zona waktu IANA. Tidak ada koneksi broker dalam xau.py. Tidak mengirim order. Angka bawaan dipilih untuk eksperimen dan belum dioptimalkan.
 
-## Instalasi Windows dan penilaian otomatis v1.0.0
+## v1.1.0 · Data MT5 dan model lokal
 
-Gunakan Windows x64, Python x64 yang mendukung paket MetaTrader5, OpenClaw CLI yang sudah dikonfigurasi dan salinan repositori tepercaya. Dari folder hasil ekstraksi GitHub jalankan satu perintah PowerShell berikut.
+Tidak perlu kunci API atau langganan tambahan. Gunakan terminal Exness yang sudah login. Python dapat dijalankan langsung tanpa model OpenClaw berbayar. Biaya VPS dan koneksi yang sudah ada tetap berlaku. Semua hasil hanya simulasi.
 
-```powershell
-python .\install.py
-```
+### Instalasi Windows
 
-Pemasang memeriksa opsi CLI, menyiapkan lingkungan Python terpisah, menginstal MetaTrader5 dan tzdata dari indeks pip aktif, menjalankan tes, lalu menyalin paket ke profil standar OpenClaw. Jika folder tujuan sudah ada, pindahkan versi sebelumnya ke luar folder skills terlebih dahulu. Konfigurasi agen, login MT5, kalender dan pemantauan tidak diubah. Gunakan sesi OpenClaw baru. Untuk profil kustom periksa lokasi dan izin pemuatan skill.
+Gunakan Python x64 3.9+ yang didukung MetaTrader5 di Windows x64. Dari folder repositori tepercaya jalankan `python .\install.py`. Pemasang membuat lingkungan Python, menginstal MetaTrader5 dan tzdata dari indeks pip aktif, menjalankan tes, lalu menyalin berkas ke profil standar OpenClaw. Pindahkan instalasi lama ke luar folder skills sebelum memasang versi baru. Installer tidak menjalankan terminal, mengubah akun, memasang model, atau memulai proses latar.
 
-Gunakan agen penilai khusus yang sudah dikonfigurasi tanpa alat, akses berkas, terminal, memori pribadi atau pengiriman pesan. Ganti xau-review dengan ID agen itu. Skrip tidak membuat agen atau memeriksa pembatasan alatnya. Siapkan berkas makro aktual menurut format di bawah. Jalankan di akun Windows yang sama dengan MT5.
+Untuk analisis harga saja tanpa DXY, yield, kalender atau AI gunakan PowerShell berikut.
 
 ```powershell
 $py = "$HOME\.openclaw-xau-intelligence\venv\Scripts\python.exe"
 Set-Location "$HOME\.openclaw\skills\openclaw-xau-intelligence"
-& $py .\broker.py --expect demo --symbol XAUUSD
-& $py .\orchestrator.py --mt5 XAUUSD --expect demo --macro "$HOME\macro.json" --reviewer xau-review --watch
+& $py .\intelligence.py --mt5 XAUUSD --decision
 ```
 
-Sesuaikan nama simbol dan jenis akun aktif. Kata real hanya mengizinkan pengamatan. Tanpa --reviewer, proses memakai berkas manual v0.9. Dengan --reviewer, proses mengabaikan inbox dan menjalankan delapan sesi terpisah dengan satu ID agen per putaran. Ini tidak menjamin independensi model. Brief harga, makro dan tanggapan terkait diteruskan ke model yang dikonfigurasi. Biaya hingga 16 panggilan per kandidat, paling banyak satu percobaan per interval lima menit di jurnal yang sama. Batas ini berlaku juga setelah kegagalan atau restart.
+### Kalender dan data makro opsional
 
-Tahap kedua hanya berjalan setelah delapan PASS. Waktu penilaian berakhir tiga detik sebelum pergantian menit. Mesin memeriksa ulang data dan akun sebelum menerima hasil. Batas paralel atau latensi dapat membuat seluruh peluang tertahan. Respons CLI harus berupa JSON dengan satu payload teks di result.payloads atau payloads. Kegagalan menahan kandidat. Perintah stop mencegah penerimaan selama penghentian, panggilan yang sudah terkirim dapat tetap dikenai biaya.
+Salin XauCalendar.mq5 ke MQL5/Scripts di folder data terminal yang sama. Kompilasi di MetaEditor dan jalankan skrip pada chart. Skrip membaca kalender AS dengan kepentingan tinggi tiap lima menit dan menulis MQL5/Files/XauCalendar.json. Skrip menggunakan waktu server dikurangi selisih terhadap UTC saat pengambilan. Periksa jam VPS dan jadwal saat perubahan zona waktu. Label USD_HIGH berlaku untuk semua rilis terpilih. Rilis yang tidak tercatat di kalender tidak dapat terdeteksi.
+
+Periksa Market Watch. Hanya jika tersedia tanpa biaya, gunakan nama persis indeks dolar AS dan yield Treasury 10 tahun dalam persen. Jangan memakai harga obligasi, futures, atau pasangan mata uang sebagai pengganti. Nama pada contoh adalah placeholder. Jika satu simbol tidak ada, hilangkan argumen terkait. Jika keduanya tidak ada cukup jalankan `& $py .\feed.py --watch`.
+
+```powershell
+& $py .\feed.py --dxy "NAMA_DXY" --us10y "NAMA_YIELD_10Y" --watch
+```
+
+Gunakan satu kolektor per profil. Data bid dibaca tiap 120 detik. Riwayat dua hari memakai waktu penerimaan. Untuk perubahan satu jam tunggu setidaknya satu jam. Untuk berganti akun atau pemetaan simbol, hentikan kolektor lalu arsipkan mt5-macro.json terlebih dahulu. Data kalender kedaluwarsa jika cakupan tersisa kurang dari 30 menit. Kuotasi lebih dari 15 menit tidak dipakai. Data hilang atau kedaluwarsa menahan persetujuan simulasi. Tidak ada pembelian data atau penggantian dengan angka sintetis.
+
+### Penilai AI lokal opsional
+
+Jalankan model yang sudah tersedia secara lokal melalui Ollama. Setel OLLAMA_NO_CLOUD=1 pada proses server Ollama, mulai ulang dan verifikasi mode lokal. Gunakan nama model lokal yang sudah terpasang. Jangan memakai alias model jarak jauh. Pengawas hanya menghubungi 127.0.0.1:11434, tanpa kunci, pengalihan HTTP atau penyedia cadangan. Konfigurasi OpenClaw di luar proyek tetap terpisah. Untuk menghindari biaya, gunakan Python langsung atau pastikan OpenClaw juga hanya memakai model lokal.
+
+Di PowerShell kedua gunakan perintah berikut. Sesuaikan nama simbol dan jenis akun aktif. Argumen real hanya mengizinkan pembacaan. Hapus --local-model beserta nilainya untuk memakai inbox manual. Opsi --reviewer versi lama telah dihapus.
+
+```powershell
+$py = "$HOME\.openclaw-xau-intelligence\venv\Scripts\python.exe"
+Set-Location "$HOME\.openclaw\skills\openclaw-xau-intelligence"
+& $py .\orchestrator.py --mt5 XAUUSD --expect demo --macro "$HOME\.openclaw-xau-intelligence\mt5-macro.json" --local-model "NAMA_MODEL_LOKAL" --watch
+```
+
+Delapan peran menggunakan satu model lokal dengan prompt terpisah. Maksimal 16 inferensi per kandidat. Tahap kedua hanya berjalan setelah delapan PASS. Pengawas memeriksa ulang data dan akun. Keterbatasan RAM, CPU atau latensi dapat menggagalkan batas waktu satu menit. Jika gagal, kandidat tertahan. --stop hanya menghentikan pengawas. Hentikan kolektor dengan Ctrl+C dan lepaskan skrip kalender dari chart secara terpisah.
+
+Referensi [kalender MT5](https://www.mql5.com/en/docs/calendar/calendarvaluehistory) dan [mode lokal Ollama](https://docs.ollama.com/faq).
+
+Buka dashboard.html sesuai bagian simulasi. Perubahan kondisi terakhir membandingkan dua observasi valid berurutan pada sumber yang sama tanpa mengubah strategi. Tabel peran menggabungkan manual dan AI dalam 2.000 catatan pengawas terakhir. Setiap snapshot dan peran dihitung sekali per putaran dengan jawaban terakhir. Absen berarti peran tidak menjawab putaran yang memiliki sedikitnya satu jawaban tersimpan. Kegagalan seluruh putaran tidak masuk hitungan. Berubah berarti suara berbeda di antara dua putaran. Tidak ada penilaian akurasi individual karena kandidat yang ditolak tidak memiliki hasil pembanding. Statistik posisi tertutup memakai jendela yang sama. Gunakan forward.py untuk seluruh riwayat.
 
 Untuk evaluasi forward gunakan `& $py .\forward.py`. Laporan menghitung posisi simulasi tertutup saja, jumlah menang, total, rata-rata dan drawdown hasil tertutup dalam R. Hasil digabung menurut jenis akun, simbol dan profil, termasuk beberapa login sejenis dan putaran manual. Daftar kosong berarti belum ada sampel. Laporan ini tidak mengukur laba akun atau membuktikan keunggulan AI.
-
-Dokumentasi resmi [CLI OpenClaw](https://docs.openclaw.ai/cli/agent) dan [lokasi skill](https://docs.openclaw.ai/tools/skills).
 
 ## Simulasi otomatis v0.9.0
 

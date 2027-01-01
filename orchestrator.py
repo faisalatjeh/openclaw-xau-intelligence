@@ -1,6 +1,6 @@
 """Local XAU paper supervisor. MT5 is only a source of observations."""
 import argparse
-import html
+import metrics
 import json
 import os
 import time
@@ -71,15 +71,9 @@ def atomic(path,body):
     tmp.replace(path)
 
 
-def publish(root,view,packet=None):
+def publish(root,view,packet,db):
     atomic(root/"request.json",encode(packet or {}))
-    atomic(root/"dashboard.html",'''<!doctype html><meta charset="utf-8">
-<meta http-equiv="refresh" content="10"><title>XAU Paper</title>
-<style>body{background:#101923;color:#d9e9f6;font:16px system-ui;margin:5%}
-h1{color:#ffcf77}pre{line-height:1.5;white-space:pre-wrap}</style>
-<h1>XAUUSD · SIMULASI · Eksekusi OFF</h1>
-<p>Snapshot terakhir. Periksa waktu UTC untuk memastikan proses masih aktif.</p><pre>'''
-           +html.escape(json.dumps(view,indent=2))+"</pre>")
+    atomic(root/"dashboard.html",metrics.render(view,metrics.aggregate(db)))
 
 
 def update(path,action,ctx=None,result=None,overlay=None,error=None):
@@ -113,6 +107,7 @@ def update(path,action,ctx=None,result=None,overlay=None,error=None):
                 raise ValueError("Expired snapshot")
             events=advance(state,History(ctx["data"],stamp),stamp,overlay,result)
             packet=result["council"] if stamp%300==0 and not state["position"] and state.get("blocked")!=stamp else None
+            metrics.observe(state,ctx,result)
             state.update(stream=ctx["stream"],status=result["status"],flags=result["flags"],
                          symbol=result["symbol"],account_type=result["account_type"],
                          snapshot=result["council"]["snapshot"],estimate=result["estimate"])
@@ -130,7 +125,7 @@ def update(path,action,ctx=None,result=None,overlay=None,error=None):
         db.commit()
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT body FROM supervisor WHERE id=1").fetchone()[0]==encode(state):
-            publish(path.parent,public(),packet)
+            publish(path.parent,public(),packet,db)
         return public()
 
 
@@ -153,12 +148,12 @@ def cycle(args,path):
         if not api.initialize():
             raise RuntimeError("MT5 unavailable")
         try:
-            if args.reviewer:
+            if args.local_model:
                 result=broker.inspect(api,args.mt5,args.expect,overlay,context=ctx)
                 def refresh(fresh,first,second):
                     return broker.inspect(api,args.mt5,args.expect,macro.load(args.macro),
                                           first,second,context=fresh)
-                result=reviewers.run(path,args.reviewer,ctx,result,refresh,
+                result=reviewers.run(path,args.local_model,ctx,result,refresh,
                                      lambda:update(path,"status")["stopped"])
             else:
                 result=broker.inspect(api,args.mt5,args.expect,overlay,context=ctx,inbox=inbox)
@@ -176,10 +171,10 @@ def main():
         mode.add_argument("--"+key,action="store_const",dest="action",const=key)
     cli.add_argument("--expect",choices=["demo","real"])
     cli.add_argument("--macro")
-    cli.add_argument("--reviewer",help="OpenClaw agent ID for isolated paper reviews")
+    cli.add_argument("--local-model",help="Installed offline Ollama model")
     cli.add_argument("--watch",action="store_true")
     args=cli.parse_args()
-    if args.mt5 and not (args.expect and args.macro) or (args.watch or args.reviewer) and not args.mt5:
+    if args.mt5 and not (args.expect and args.macro) or (args.watch or args.local_model) and not args.mt5:
         cli.error("--mt5 requires --expect and --macro. Only MT5 supports --watch")
     path=DEFAULT.parent/"example"/DEFAULT.name if args.example else DEFAULT
     if args.action:

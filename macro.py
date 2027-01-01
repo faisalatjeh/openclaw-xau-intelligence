@@ -47,6 +47,7 @@ class Series:
 
 class Overlay:
     def __init__(self,data):
+        self.stream=data.get("stream")
         self.series={k:Series(data[k],k) for k in ("dxy","us10y")}
         self.times=[]
         self.snapshots=[]

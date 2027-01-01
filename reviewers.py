@@ -1,10 +1,8 @@
-"""Optional OpenClaw CLI bridge. No terminal credentials or broker tools."""
+"""Local Ollama only. No credentials, proxies or external fallback."""
 import json
 import re
-import shutil
-import subprocess
 import time
-import uuid
+from http.client import HTTPConnection, HTTPException
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 
@@ -13,26 +11,25 @@ from learning import connect, encode
 
 
 def invoke(agent, prompt, deadline):
-    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,62}",agent):
-        raise ValueError("Invalid reviewer agent ID")
-    cli=shutil.which("openclaw")
-    if not cli:
-        raise RuntimeError("Missing OpenClaw CLI")
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,100}",agent) or "cloud" in agent.lower():
+        raise ValueError("Invalid local model name")
     remaining=deadline-time.time()
     if remaining<2:
         raise TimeoutError
-    # Only restricted identifiers reach the command line, including on Windows.
-    cmd=[cli,"agent","--agent",agent,"--session-key","xau-"+uuid.uuid4().hex,
-         "--json","--timeout",str(int(remaining)),"--message-file","-"]
-    proc=subprocess.run(cmd,input=prompt.encode("utf8"),capture_output=True,
-                        timeout=remaining,check=True)
-    root=json.loads(proc.stdout,object_pairs_hook=council.unique_fields)
-    if root.get("status","ok")!="ok":
-        raise ValueError("Agent failed")
-    items=root.get("result",root)["payloads"]
-    if len(items)!=1:
-        raise ValueError("Expected one answer")
-    return json.loads(items[0]["text"],object_pairs_hook=council.unique_fields)
+    body=encode(dict(model=agent,prompt=prompt,format="json",stream=False,
+                     options=dict(temperature=0,num_predict=384)))
+    with closing(HTTPConnection("127.0.0.1",11434,timeout=remaining)) as conn:
+        conn.request("POST","/api/generate",body.encode(),{"Content-Type":"application/json"})
+        response=conn.getresponse()
+        if response.status!=200:
+            raise RuntimeError("Local model unavailable")
+        raw=response.read(65537)
+        if len(raw)>65536:
+            raise ValueError("Oversize response")
+        root=json.loads(raw,object_pairs_hook=council.unique_fields)
+        if root.get("done") is not True or root.get("done_reason")=="length":
+            raise ValueError("Incomplete generation")
+        return json.loads(root["response"],object_pairs_hook=council.unique_fields)
 
 
 def assess(packet,agent,deadline,first=None):
@@ -99,5 +96,5 @@ def run(path,agent,ctx,result,refresh,stopped):
             raise ValueError("Changed observations")
         ctx.update(fresh)
         return checked
-    except (ValueError,RuntimeError,OSError,subprocess.SubprocessError,KeyError,TypeError,AttributeError):
+    except (ValueError,RuntimeError,OSError,HTTPException,KeyError,TypeError,AttributeError):
         return dict(result,flags=["ai_unavailable_or_snapshot_changed"])

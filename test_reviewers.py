@@ -69,21 +69,27 @@ class BridgeTests(unittest.TestCase):
             self.assertEqual(self.poll()["status"],"HOLD")
             self.refresh.assert_not_called()
 
-    def test_command(self):
+    def test_local(self):
         row=responses("x")[0]
-        out=dict(status="ok",result=dict(payloads=[dict(text=json.dumps(row))]))
-        with patch("reviewers.shutil.which",return_value="openclaw.cmd"),patch(
-                "reviewers.subprocess.run",return_value=SimpleNamespace(stdout=json.dumps(out))) as cmd:
-            self.assertEqual(reviewers.invoke("paper","data & test",620),row)
-            self.assertEqual(cmd.call_args.kwargs["input"],b"data & test")
-            self.assertNotIn("--deliver",cmd.call_args.args[0])
-            with self.assertRaises(ValueError):
-                reviewers.invoke("a & b","",620)
+        with patch("reviewers.HTTPConnection") as client:
+            conn=client.return_value
+            resp=conn.getresponse.return_value
+            resp.status=200
+            resp.read.return_value=json.dumps(dict(done=True,response=json.dumps(row)))
+            self.assertEqual(reviewers.invoke("local:1b","data & test",620),row)
+            client.assert_called_once_with("127.0.0.1",11434,timeout=19)
+            self.assertEqual(conn.request.call_args.args[:2],("POST","/api/generate"))
+            resp.status=302
+            with self.assertRaises(RuntimeError):
+                reviewers.invoke("local","",620)
+            for model in ("x-cloud","remote:cloud","https://example.com"):
+                with self.assertRaises(ValueError):
+                    reviewers.invoke(model,"",620)
 
     def test_install_layout(self):
         target=self.path.parent/"skill"
         install.stage(target)
-        for f in ("SKILL.md","orchestrator.py","reviewers.py","forward.py"):
+        for f in ("SKILL.md","orchestrator.py","reviewers.py","forward.py","XauCalendar.mq5"):
             self.assertTrue((target/f).is_file())
         with self.assertRaises(FileExistsError):
             install.stage(target)

@@ -161,6 +161,8 @@ def inspect(api,symbol,expected,overlay=None,first=None,second=None,cost=.10,
     if overlay is None:
         flags.append("inspection_only_no_macro")
     else:
+        if isinstance(getattr(overlay,"stream",None),str) and overlay.stream!=digest(initial):
+            raise RuntimeError("Macro feed belongs to a different account")
         data,stamp=terminal(api,symbol)
         stamp-=stamp%60
         analysis=overlay.apply(analyze(data,stamp))
